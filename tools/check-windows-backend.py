@@ -59,11 +59,47 @@ with tempfile.TemporaryDirectory(prefix="harbor-arm-check-") as temporary:
     packs.mkdir()
     with zipfile.ZipFile(packs / "fixture.zip", "w") as archive:
         archive.writestr("pack.mcmeta", json.dumps({"pack": {"pack_format": 15, "description": "Disposable fixture"}}))
+        archive.writestr("assets/fixture/lang/en_us.json", json.dumps({"fixture.test": "Fixture translation"}))
     resources = invoke(java, base / "resources", {"command": "resources", "root": str(instance),
                        "runDirectory": str(run), "id": "fixture", "resolve": False}, modules)
     if "resources" not in resources or len(resources["resources"]) != 1:
         raise RuntimeError("Resource scan did not return its expected schema.")
+    language_args = {"root": str(instance), "runDirectory": str(run), "id": "fixture",
+                     "name": "fixture", "version": "1.20.1", "loader": "vanilla"}
+    invoke(java, base / "language", {"command": "langOpen", **language_args}, modules)
+    scanned = invoke(java, base / "language", {"command": "langScan", **language_args}, modules)
+    if not scanned.get("project") or not scanned.get("sources"):
+        raise RuntimeError("Localization scan did not detect the disposable resource-pack fixture.")
+    offline = invoke(java, base / "account", {"command": "offlineAccount", "username": "FixtureUser"}, modules)
+    if offline.get("metadata", {}).get("kind") != "offline":
+        raise RuntimeError("Offline account fixture did not return its expected schema.")
+
+    legacy_file = base / "legacy/hmcl.json"
+    modern_file = base / "modern/config/accounts.json"
+    legacy_file.parent.mkdir()
+    modern_file.parent.mkdir(parents=True)
+    legacy_id = "ff4218f0-8dc3-4525-beda-6aae828655a4"
+    online_id = "06ccfe34-b55a-4d11-9645-92617e61e52c"
+    legacy_config = {"accounts": [{"type": "offline", "username": "LegacyFixture", "uuid": legacy_id}]}
+    modern_config = {"accounts": [
+        {**offline["hmclMetadata"], "type": "offline"},
+        {"type": "microsoft", "accountID": online_id, "profileID": online_id, "profileName": "OnlineFixture"},
+    ]}
+    for path, config in ((legacy_file, legacy_config), (modern_file, modern_config)):
+        path.write_text(json.dumps(config), encoding="utf-8")
+    source_bytes = (legacy_file.read_bytes(), modern_file.read_bytes())
+    migrated = invoke(java, base / "migration", {"command": "migrate",
+                      "migrationFiles": [str(legacy_file), str(modern_file)]}, modules)
+    migrated_by_name = {account["metadata"]["name"]: account for account in migrated["accounts"]}
+    if (migrated["metadataFiles"] != 2 or set(migrated_by_name) != {"LegacyFixture", "FixtureUser", "OnlineFixture"}
+            or migrated_by_name["LegacyFixture"]["metadata"]["uuid"].lower() != legacy_id
+            or migrated_by_name["LegacyFixture"].get("requiresReauth")
+            or migrated_by_name["FixtureUser"].get("requiresReauth")
+            or migrated_by_name["OnlineFixture"].get("requiresReauth") is not True
+            or source_bytes != (legacy_file.read_bytes(), modern_file.read_bytes())):
+        raise RuntimeError("Legacy HMCL migration failed its read-only or reauthentication contract.")
     print(json.dumps({"nativeJava": native["javaArchitecture"], "javaFxModules": modules,
                       "gameJava": game["javaArchitecture"], "gamePlatform": game["gamePlatform"],
                       "systemPlatform": game["systemPlatform"], "javaInspection": "passed",
-                      "resourceScan": "passed", "realPlayerData": False}))
+                      "resourceScan": "passed", "localizationOpenAndScan": "passed",
+                      "offlineAccount": "passed", "legacyAccountMigration": "passed", "realPlayerData": False}))

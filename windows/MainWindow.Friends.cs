@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using MCHarbor.Windows.Models;
+using MCHarbor.Core.Models;
 using MCHarbor.Windows.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -33,25 +33,25 @@ public sealed partial class MainWindow
         {
             _friendsLife?.Cancel();
             _playHistoryRequest?.Cancel();
+            FriendRecovery.Password = "";
             return;
         }
         UpdateFriendSummary();
+        UpdateFriendIdentityControls();
         _ = LoadVisiblePlayHistoryAsync();
         if (_friendsOrigin is null)
         {
             try
             {
                 var address = AppPaths.GetPreference("friendsEndpoint");
-                if (address.Length == 0)
-                    address = JsonNode.Parse(File.ReadAllText(Path.Combine(AppPaths.ApplicationDirectory, "Assets", "Services.json")))?["friends"]?.GetValue<string>() ?? "";
-                _friendsOrigin = FriendsClient.ParseEndpoint(address);
+                _friendsOrigin = address.Length == 0 ? BundledFriendsEndpoint() : FriendsClient.ParseEndpoint(address);
+                FriendServiceAddress.Text = _friendsOrigin.AbsoluteUri;
             }
             catch (Exception error) { FriendConnectionLabel.Text = error.Message; }
         }
         if (_friendsOrigin is null) return;
         if (_friends is null)
         {
-            FriendIdentityLabel.Text = "创建好友身份，或使用原有恢复密钥。";
             _ = FriendsOperationAsync(RestoreSavedFriendsAsync);
         }
         else StartFriendsUpdates();
@@ -97,88 +97,16 @@ public sealed partial class MainWindow
         FriendsCount.Text = "0";
         UpdateFriendSummary();
         if (FriendsPage.Visibility == Visibility.Visible) _ = LoadVisiblePlayHistoryAsync();
-        FriendIdentityLabel.Text = "创建好友身份，或使用原有恢复密钥。";
+        UpdateFriendIdentityControls();
         FriendRequestsButton.Content = "好友申请";
     }
 
-    private async void FriendIdentity_Click(object sender, RoutedEventArgs e)
+    private async Task SwitchEndpointAsync(Uri origin)
     {
-        await FriendsOperationAsync(async () =>
-        {
-            var endpoint = new TextBox { Header = "好友服务", Text = _friendsOrigin?.AbsoluteUri ?? "", MinWidth = 320 };
-            var name = new TextBox { Header = "新身份昵称", MaxLength = 40 };
-            var recovery = new PasswordBox { Header = "恢复密钥", MaxLength = 256 };
-            var form = new StackPanel { Spacing = 8, Children = { endpoint, name, recovery } };
-            if (_friends is { } current)
-            {
-                var copy = new Button { Content = "复制我的恢复密钥" };
-                copy.Click += (_, _) =>
-                {
-                    try
-                    {
-                        if (_friendsOrigin is { } origin && AppSecrets.Read(FriendSecretKey(origin)) is { } token)
-                        {
-                            CopyText(token);
-                            FriendConnectionLabel.Text = "恢复密钥已复制，请妥善保存。";
-                        }
-                    }
-                    catch (Exception error) { ShowStatus(error.Message, InfoBarSeverity.Error); }
-                };
-                form.Children.Add(copy);
-                var sharing = new CheckBox { Content = "向好友共享游玩动态", IsChecked = current.Me.Sharing };
-                form.Children.Add(sharing);
-                var dialog = FriendDialog("好友身份与服务", form, "保存", "切换或恢复");
-                var result = await dialog.ShowAsync();
-                if (result == ContentDialogResult.Primary && _friendsClient is { } client
-                    && FriendsClient.ParseEndpoint(endpoint.Text) == _friendsOrigin)
-                {
-                    if ((sharing.IsChecked == true) != current.Me.Sharing)
-                    {
-                        await client.CallAsync("me", HttpMethod.Put, new { sharing = sharing.IsChecked == true });
-                        await RefreshFriendsAsync();
-                        if (sharing.IsChecked == true) await UploadLocalPlayHistoryAsync(client);
-                    }
-                    return;
-                }
-                if (result == ContentDialogResult.None) return;
-                if (result == ContentDialogResult.Primary) { await SwitchEndpointAsync(endpoint.Text); return; }
-            }
-            else
-            {
-                var dialog = FriendDialog("好友身份与服务", form, "恢复 / 连接", "创建新身份");
-                var result = await dialog.ShowAsync();
-                if (result == ContentDialogResult.None) return;
-                if (result == ContentDialogResult.Primary && recovery.Password.Length == 0)
-                {
-                    await SwitchEndpointAsync(endpoint.Text);
-                    return;
-                }
-                if (result == ContentDialogResult.Secondary)
-                {
-                    var origin = FriendsClient.ParseEndpoint(endpoint.Text);
-                    var nickname = name.Text.Trim();
-                    if (nickname.Length == 0) throw new IOException("请输入新身份昵称。");
-                    var registered = await new FriendsClient(origin, null).CallAsync("register", HttpMethod.Post, new { name = nickname });
-                    var token = registered?["token"]?.GetValue<string>() ?? throw new IOException("好友服务未返回恢复密钥。");
-                    // Persist the credentials before requesting the profile, so a network failure is recoverable.
-                    AppSecrets.Save(FriendSecretKey(origin), token);
-                    AppPaths.SetPreference("friendsEndpoint", origin.AbsoluteUri);
-                    _friendsOrigin = origin;
-                    await OpenFriendsIdentityAsync(origin, token, save: false);
-                    return;
-                }
-            }
-            var next = FriendsClient.ParseEndpoint(endpoint.Text);
-            if (recovery.Password.Length == 0) { await SwitchEndpointAsync(endpoint.Text); return; }
-            await OpenFriendsIdentityAsync(next, recovery.Password.Trim(), save: true);
-            AppPaths.SetPreference("friendsEndpoint", next.AbsoluteUri);
-        });
-    }
-
-    private async Task SwitchEndpointAsync(string address)
-    {
-        var origin = FriendsClient.ParseEndpoint(address);
+        if (_friendsOrigin == origin && _friends is not null) return;
         AppPaths.SetPreference("friendsEndpoint", origin.AbsoluteUri);
+        if (_friendsOrigin != origin) FriendRecovery.Password = "";
+        FriendServiceAddress.Text = origin.AbsoluteUri;
         ClearFriendsIdentity();
         _friendsOrigin = origin;
         await RestoreSavedFriendsAsync();
@@ -205,7 +133,7 @@ public sealed partial class MainWindow
     {
         var selected = (FriendsList.SelectedItem as FriendIdentity)?.Id;
         _friends = snapshot;
-        FriendIdentityLabel.Text = $"{snapshot.Me.Name} · 好友码 {snapshot.Me.Code}";
+        UpdateFriendIdentityControls();
         FriendRequestsButton.Content = $"好友申请 ({snapshot.Requests.Length})";
         UpdateFilteredFriends(selected);
     }
@@ -481,39 +409,7 @@ public sealed partial class MainWindow
                 catch (Exception error) { body.Children.Add(new TextBlock { Text = "好友皮肤无法读取：" + error.Message, TextWrapping = TextWrapping.Wrap }); }
             }
             if (body.Children.Count == 0) body.Children.Add(new TextBlock { Text = "未提供共享皮肤。" });
-            var share = new Button { Content = "共享我的当前皮肤" };
-            var unshare = new Button { Content = "取消我的皮肤共享" };
-            body.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { share, unshare } });
             var dialog = FriendDialog(friend.Name, new ScrollViewer { Content = body, MaxHeight = 330 }, "", "移除好友");
-            var ownStatus = new TextBlock { TextWrapping = TextWrapping.Wrap };
-            body.Children.Add(ownStatus);
-            share.Click += async (_, _) =>
-            {
-                share.IsEnabled = unshare.IsEnabled = false;
-                try
-                {
-                    var profile = await ReadSkinProfileAsync();
-                    var path = profile["skinPath"]?.GetValue<string>() ?? throw new IOException("当前账号没有可用的皮肤。");
-                    var bytes = await File.ReadAllBytesAsync(path);
-                    LittleSkinClient.ValidateSkin(bytes);
-                    await client.CallAsync("me", HttpMethod.Put, new { skin = Convert.ToBase64String(bytes),
-                        skinModel = profile["model"]?.GetValue<string>() == "slim" ? "slim" : "default" });
-                    ownStatus.Text = "已共享当前皮肤。";
-                }
-                catch (Exception error) { ownStatus.Text = error.Message; }
-                finally { share.IsEnabled = unshare.IsEnabled = true; }
-            };
-            unshare.Click += async (_, _) =>
-            {
-                share.IsEnabled = unshare.IsEnabled = false;
-                try
-                {
-                    await client.CallAsync("me", HttpMethod.Put, new { clearSkin = true });
-                    ownStatus.Text = "已取消皮肤共享。";
-                }
-                catch (Exception error) { ownStatus.Text = error.Message; }
-                finally { share.IsEnabled = unshare.IsEnabled = true; }
-            };
             string? preview = null;
             if (body.Children.OfType<Button>().FirstOrDefault() is { Tag: string skin } previewButton)
             {
@@ -664,9 +560,17 @@ public sealed partial class MainWindow
     {
         if (_friendsBusy) { ShowStatus("好友操作正在进行。", InfoBarSeverity.Informational); return; }
         _friendsBusy = true;
-        try { await operation(); }
+        try
+        {
+            UpdateFriendIdentityControls(syncSharing: false);
+            await operation();
+        }
         catch (Exception error) { ShowStatus("好友操作失败：" + error.Message, InfoBarSeverity.Error); }
-        finally { _friendsBusy = false; }
+        finally
+        {
+            _friendsBusy = false;
+            UpdateFriendIdentityControls();
+        }
     }
 
     private ContentDialog FriendDialog(string title, UIElement content, string primary, string secondary = "") => new()

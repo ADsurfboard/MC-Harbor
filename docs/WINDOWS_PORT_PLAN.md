@@ -90,16 +90,18 @@
 
 ### 4.3 Apple Translation 离线补译
 
+1.7.2 已按移植范围移除 Windows 专有的 2B 引擎。当前本机补译为 OPUS-MT 英译中，保留手动选择在线来源的能力。
+
 首版的机器补译默认用 **OPUS‑MT + CTranslate2 INT8**，权重按需下载。沿用原工作区流程，先取资源内中文、CFPA 社区译文和匹配的本机缓存，再调用翻译引擎。已有人工译文优先。长文本按合适边界分段，将占位符、颜色码、链接、任务／物品 ID 等交给现有保护逻辑，回填时复查原文修订和格式。批量保存已完成项，失败或取消的条目保留为待翻译。中文模组搜索先用本地名称索引，未命中时可通过反向模型翻译。 [工作区分批保存](https://github.com/ADsurfboard/MC-Harbor/blob/windows/Sources/LocalizationWorkspace.swift#L106-L155) · [原格式保护](https://github.com/ADsurfboard/MC-Harbor/blob/windows/Sources/LocalTranslation.swift) · [模组搜索说明](https://github.com/ADsurfboard/MC-Harbor/blob/windows/docs/MOD-DISCOVERY.md)
 
 | 方案 | 实现与适用范围 |
 | --- | --- |
 | **在线补译作为手动来源** | 移植现有 HTTP 接口与超时、重试、取消流程。保留 B 站 Index‑Translate 和用户自备密钥的 Qwen‑MT，MyMemory 与 Google 公共接口为手动备选。按用户选择的服务发送待译文本，显示数据去向和失败状态。 [Index‑Translate 仓库](https://github.com/bilibili/Index-Translate) · [Qwen‑MT](https://help.aliyun.com/zh/model-studio/qwen-mt-api) · [现有在线实现](https://github.com/ADsurfboard/MC-Harbor/blob/windows/Sources/LocalTranslation.swift) |
 | **轻量离线，OPUS‑MT + CTranslate2 INT8** | Windows x64 优先验证。下载或转换固定版本的英译中模型，配对应 tokenizer，按需启动纯 CPU 进程，针对简体中文输出设置目标语言。适合物品名、短提示和少量简介。需要离线处理中译英搜索时再接反向模型。针对项目词表比较译文和占位符通过率。公开 benchmark 的语言对和硬件与本项目不同，Windows 吞吐和峰值内存由实测填写。 [OPUS‑MT](https://github.com/Helsinki-NLP/OPUS-MT-train) · [英译中模型](https://huggingface.co/Helsinki-NLP/opus-mt-en-zh) · [中译英模型](https://huggingface.co/Helsinki-NLP/opus-mt-zh-en) · [CTranslate2](https://github.com/OpenNMT/CTranslate2) · [OPUS‑MT 转换说明](https://opennmt.net/CTranslate2/guides/opus_mt.html) |
-| **进阶离线，Index‑Translate 2B + llama.cpp** | 已接入为按需可选引擎。用户确认后通过 WinGet 安装 llama.cpp，并从固定模型提交下载 Q4_K_M 权重（1,312,164,352 字节），以官方 SHA‑256 清单校验后运行。仅监听 `127.0.0.1`，CPU 推理使用两个线程和低于正常的进程优先级；游戏运行时暂停并在退出后续跑。当前尚未测量目标硬件吞吐、峰值内存和游戏帧时间，也未完成完整模组文本的译文审校。 [2B 模型卡与 Windows 用法](https://huggingface.co/IndexTeam/Index-Translate-2B-GGUF) · [固定版本 SHA‑256 清单](https://huggingface.co/IndexTeam/Index-Translate-2B-GGUF/blob/0a622669d15a139787818187e6263d19e4a1ffb5/SHA256SUMS.txt) · [llama.cpp 服务参数](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) |
+| **历史方案，Index‑Translate 2B + llama.cpp** | 1.7.1 曾提供可选引擎，1.7.2 已移除本机模型入口。 [2B 模型卡](https://huggingface.co/IndexTeam/Index-Translate-2B-GGUF) · [llama.cpp 服务参数](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) |
 | **Edge 本机翻译实验** | 官方 Translator API 可在 Edge 下载语言模型后本机运行。若尝试在启动器内复用，需先在拟发行的 WebView2 Runtime 上验证 API 暴露、目标语言对、首次下载、离线恢复和兼容范围，再决定是否列入支持矩阵。 [Edge Translator API](https://learn.microsoft.com/en-us/microsoft-edge/web-platform/translator-api) · [WebView2 示例](https://github.com/MicrosoftEdge/WebView2Samples) · [Edge 与 WebView2 差异](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/browser-features) |
 
-游戏运行期间默认使用 **帧率优先**。低优先级边玩边译在通过实机性能验收后作为可开启选项。
+游戏运行期间使用 **帧率优先**。低优先级边玩边译属于早期方案，当前未提供该选项。
 
 - **帧率优先。** 游戏启动前暂停派发推理，保存已完成译文和任务进度，释放模型占用。游戏中可立即展示已有中文、缓存和已保存结果。游戏退出后从未译项续跑。
 - **允许边玩边译。** 小批短句用独立低优先级进程、单 CPU 推理线程、CPU 模式运行。按需评估为该进程加 Windows Job Object CPU 上限。游戏启动阶段、可检测的加载阶段或可用内存吃紧时停止派发，已完成批次保存，长文与整包扫描等待空闲。模型首次下载、加载和缓存写盘也纳入性能评估。 [Windows 后台进程调度](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-setpriorityclass) · [CPU 限额](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_cpu_rate_control_information) · [CTranslate2 线程控制](https://opennmt.net/CTranslate2/parallel.html)
@@ -108,11 +110,13 @@
 
 ### 4.4 Mac 到 Windows 的会话切换
 
-Mac 用户迁移到 Windows 后仍可用原恢复密钥续接好友身份，Sakura 与翻译密钥按原服务重新输入。Windows 上已有的 HMCL 账号可按第 3.3 节只读导入两代文件格式。对于 MC Harbor 已授权读取的 Mac Microsoft 与外置认证账号，账号页面会按用户选择把 HMCL 凭据写入 AES‑GCM 加密迁移包。包使用 PBKDF2‑SHA256 派生密钥，口令仅用于导出和导入。Windows 导入端解密后将凭据转入 DPAPI 当前用户保护的数据目录，并保留 HMCL 账号标识和角色数据。迁移不包含 Friends、Sakura 或翻译服务密钥。微软令牌刷新结果仍由认证服务决定，认证失败时可在 Windows 端重新登录。 [Mac 钥匙串读取实现](https://github.com/ADsurfboard/MC-Harbor/blob/windows/Sources/AppModel.swift#L201-L221) · [Apple Keychain Services](https://developer.apple.com/documentation/security/keychain-services) · [好友恢复密钥](https://github.com/ADsurfboard/MC-Harbor/blob/windows/docs/SERVICES.md)
+Mac 用户迁移到 Windows 后可用原恢复密钥续接好友身份，Sakura 与翻译密钥按原服务重新输入。Windows 上已有的 HMCL 账号可按第 3.3 节只读导入两代文件格式，缺少凭据时提示重新登录。旧版曾提供 AES‑GCM 加密帐号迁移包，1.7.2 已移除该入口。Mac 钥匙串的授权绑定原系统，Windows 的在线账号通过重新登录或导入兼容 HMCL 凭据恢复，由当前 Windows 用户的 DPAPI 保护。 [Apple Keychain Services](https://developer.apple.com/documentation/security/keychain-services) · [好友恢复密钥](https://github.com/ADsurfboard/MC-Harbor/blob/windows/docs/SERVICES.md)
 
 ## 5. 实施顺序与阶段验收
 
-### 当前实现状态
+### 1.7.1 实施记录
+
+以下记录用于说明早期版本的验证过程。当前 1.7.2 的功能和边界见 [WINDOWS_PORT.md](WINDOWS_PORT.md)。
 
 Windows x64 已形成可编译并可生成便携 ZIP 的 WinUI 客户端。游戏库、HMCL 版本与加载器管理、HMCL 账号导入、Microsoft 与外置登录、离线账号、实例 Java 和运行目录设置、资源市场与模组夹、地图与存档 NBT、汉化工作区、OPUS-MT INT8 与 Index-Translate 2B 本机补译、在线补译、好友及聊天、服务器直连、Terracotta、Sakura、皮肤、主题、壁纸、欢迎语音、快捷方式与本地游玩记录已经接入相应页面。Mac 在线游戏账号的加密迁移导入与导出入口已写入客户端。
 
