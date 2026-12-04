@@ -107,6 +107,7 @@ jobs:
           $folder = if ($architecture -eq 'arm64') { 'build/MC-Harbor-Windows-arm64' } else { 'build/MC-Harbor-Windows' }
           tools/package-windows.ps1 -PublishDirectory $folder -Architecture $architecture -Format Installer
           python tools/check-windows-backend.py --directory $folder --architecture $architecture
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged Windows backend check failed.' }
           python tools/check-source-privacy.py --zip "build/MC-Harbor-Windows-$architecture-portable.zip"
           if ($LASTEXITCODE -ne 0) { throw 'Windows payload privacy check failed.' }
           if ($architecture -eq 'x64') {
