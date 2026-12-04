@@ -130,7 +130,7 @@ public sealed partial class MainWindow
 
     private void UpdateGlassShadowOpacity()
     {
-        var strength = _glassLayerActive ? DefaultGlassShadow / 100d : 0;
+        var strength = _glassLayerActive ? GlassShadow.Value / 100d : 0;
         _cardShadowOpacity = strength * 0.54;
         ((SolidColorBrush)RootShell.Resources["HarborButtonShadowCore"]).Opacity = strength;
         ((LinearGradientBrush)RootShell.Resources["HarborButtonShadowSoft"]).Opacity = strength;

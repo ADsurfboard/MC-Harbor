@@ -275,7 +275,7 @@
                         </Button>
                         <Button x:Name="NewModFolderButton" Grid.Column="1" Style="{StaticResource HarborPill}" Content="新建模组夹" VerticalAlignment="Center" Visibility="Collapsed" Click="CreateModFolder_Click" />
                         <Button x:Name="FriendsRefreshButton" Grid.Column="1" Style="{StaticResource HarborPill}" Content="刷新" VerticalAlignment="Center" Visibility="Collapsed" Click="RefreshFriends_Click" />
-                        <AutoSuggestBox x:Name="SettingsSearch" Grid.Column="1" Width="280" VerticalAlignment="Center" PlaceholderText="搜索设置" QueryIcon="Find" Visibility="Collapsed" TextChanged="SettingsSearch_TextChanged" QuerySubmitted="SettingsSearch_QuerySubmitted" AutomationProperties.Name="搜索设置" />
+                        <AutoSuggestBox x:Name="SettingsSearch" Grid.Column="1" Width="280" VerticalAlignment="Center" PlaceholderText="搜索设置" QueryIcon="Find" Visibility="Collapsed" Loaded="SettingsSearch_Loaded" TextChanged="SettingsSearch_TextChanged" QuerySubmitted="SettingsSearch_QuerySubmitted" AutomationProperties.Name="搜索设置" />
                     </Grid>
                     <Grid Grid.Row="2" RowDefinitions="*" Margin="0" x:Name="MainPageBody">
                         <ScrollViewer x:Name="AccountWorkspace" Visibility="Collapsed" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" SizeChanged="AccountWorkspace_SizeChanged">
@@ -338,7 +338,7 @@
                                                 <Button Style="{StaticResource HarborPill}" Content="⟳" Width="37" Padding="0" Click="RefreshSkin_Click" AutomationProperties.Name="刷新皮肤" ToolTipService.ToolTip="刷新皮肤" />
                                                 <DropDownButton Content="···" CornerRadius="16" Padding="9,4" AutomationProperties.Name="账号操作">
                                                     <DropDownButton.Flyout>
-                                                        <MenuFlyout>
+                                                        <MenuFlyout ShouldConstrainToRootBounds="True" MenuFlyoutPresenterStyle="{StaticResource HarborInAppMenuStyle}">
                                                             <MenuFlyoutItem Text="移除账号" Click="RemoveSelectedAccount_Click" />
                                                         </MenuFlyout>
                                                     </DropDownButton.Flyout>
@@ -446,7 +446,7 @@
                                             <TextBlock Grid.Column="2" Text="{Binding Favorite, Converter={StaticResource FavoriteStar}}" FontSize="10" VerticalAlignment="Center" Opacity="0.72" />
                                             <DropDownButton Grid.Column="3" Content="···" Padding="6,2" CornerRadius="14" VerticalAlignment="Center" AutomationProperties.Name="更多实例操作">
                                                 <DropDownButton.Flyout>
-                                                    <MenuFlyout Opening="InstanceMenu_Opening">
+                                                    <MenuFlyout ShouldConstrainToRootBounds="True" MenuFlyoutPresenterStyle="{StaticResource HarborInAppMenuStyle}" Opening="InstanceMenu_Opening">
                                                         <MenuFlyoutItem Text="启动游戏" Tag="{Binding Id}" Click="Launch_Click" />
                                                         <MenuFlyoutItem Text="关闭游戏" Tag="{Binding Id}" Click="StopGame_Click" />
                                                         <MenuFlyoutItem Text="管理实例" Tag="{Binding Id}" Click="ManageMods_Click" />
@@ -627,6 +627,11 @@
                                                     <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=GlassBlur}" FontSize="11" Opacity="0.72" VerticalAlignment="Center" HorizontalAlignment="Right" />
                                                     <Slider x:Name="GlassBlur" Minimum="0" Maximum="40" ValueChanged="GlassMaterial_Changed" Grid.Column="1" AutomationProperties.Name="后景材质" />
                                                 </Grid>
+                                                <Grid ColumnDefinitions="90,*,36" ColumnSpacing="20" MinHeight="26">
+                                                    <TextBlock Text="玻璃阴影" FontSize="13" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=GlassShadow}" FontSize="11" Opacity="0.72" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                                                    <Slider x:Name="GlassShadow" Minimum="0" Maximum="100" StepFrequency="1" ValueChanged="GlassMaterial_Changed" Grid.Column="1" AutomationProperties.Name="玻璃阴影" />
+                                                </Grid>
                                             </StackPanel>
                                         </local:HarborGlassCard>
                                         <local:HarborGlassCard x:Name="SettingsSounds" Style="{StaticResource HarborPanel}" CornerRadius="24" Padding="24">
@@ -636,7 +641,7 @@
                                                     <TextBlock Text="独家优化" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
                                                     <ToggleSwitch x:Name="PerformanceMode" Toggled="AppearanceToggle_Changed" Grid.Column="1" OnContent="" OffContent="" MinWidth="44" Width="44" AutomationProperties.Name="独家优化" />
                                                 </Grid>
-                                                <TextBlock Text="保留外观，关闭界面过渡、按钮弹性与玻璃交互，冻结动态壁纸和角色自动运动。" FontSize="11" Opacity="0.72" TextWrapping="Wrap" />
+                                                <TextBlock Text="保留外观，关闭界面过渡、按钮弹性与玻璃交互，冻结动态壁纸和角色自动运动。开启期间暂停欢迎动画。" FontSize="11" Opacity="0.72" TextWrapping="Wrap" />
                                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20" MinHeight="26">
                                                     <TextBlock Text="减少动态效果" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
                                                     <ToggleSwitch x:Name="ReduceMotion" Toggled="AppearanceToggle_Changed" Grid.Column="1" OnContent="" OffContent="" MinWidth="44" Width="44" AutomationProperties.Name="减少动态效果" />
@@ -654,27 +659,46 @@
                                             </StackPanel>
                                         </local:HarborGlassCard>
                                     </StackPanel>
-                                    <StackPanel x:Name="WelcomeSettings" Visibility="Collapsed">
+                                    <StackPanel x:Name="WelcomeSettings" Spacing="22" Visibility="Collapsed">
                                         <local:HarborGlassCard x:Name="SettingsVoice" CornerRadius="24" Padding="24" Style="{StaticResource HarborPanel}">
                                             <StackPanel Spacing="12">
-                                                <TextBlock Text="启动播报" FontSize="17" FontWeight="SemiBold" />
-                                                <StackPanel Orientation="Horizontal" Spacing="10">
-                                                    <ComboBox x:Name="WelcomeVoice" Header="启动播报" SelectionChanged="WelcomeVoice_Changed">
-                                                        <ComboBoxItem Content="静音" />
-                                                        <ComboBoxItem Content="女声一" />
-                                                        <ComboBoxItem Content="女声二" />
-                                                        <ComboBoxItem Content="男声一" />
-                                                        <ComboBoxItem Content="男声二" />
-                                                    </ComboBox>
-                                                    <Button Content="试听" Click="PreviewWelcome_Click" VerticalAlignment="Bottom" />
-                                                </StackPanel>
-                                                <Grid ColumnDefinitions="90,*,36" ColumnSpacing="20" MinHeight="26">
-                                                    <TextBlock Text="音量" FontSize="13" VerticalAlignment="Center" />
-                                                    <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=WelcomeVolume}" FontSize="11" Opacity="0.72" VerticalAlignment="Center" HorizontalAlignment="Right" />
-                                                    <Slider x:Name="WelcomeVolume" Minimum="0" Maximum="100" StepFrequency="1" ValueChanged="WelcomeVolume_Changed" Width="300" HorizontalAlignment="Left" Grid.Column="1" AutomationProperties.Name="音量" />
+                                                <TextBlock Text="启动欢迎" FontSize="17" FontWeight="SemiBold" />
+                                                <Grid ColumnDefinitions="*,Auto" MinHeight="26">
+                                                    <TextBlock Text="播放欢迎动画" VerticalAlignment="Center" />
+                                                    <ToggleSwitch x:Name="WelcomeAnimationEnabled" Grid.Column="1" Toggled="WelcomeAnimationEnabled_Changed" OnContent="" OffContent="" MinWidth="44" AutomationProperties.Name="播放欢迎动画" />
                                                 </Grid>
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                                    <TextBlock Text="显示名字" VerticalAlignment="Center" />
+                                                    <TextBox x:Name="WelcomeName" Grid.Column="1" Width="220" MaxLength="40" PlaceholderText="用户名" TextChanged="WelcomeName_Changed" LostFocus="WelcomeName_LostFocus" AutomationProperties.Name="显示名字" />
+                                                </Grid>
+                                                <Grid ColumnDefinitions="*,Auto" MinHeight="26">
+                                                    <TextBlock Text="欢迎播报" VerticalAlignment="Center" />
+                                                    <ToggleSwitch x:Name="WelcomeVoiceEnabled" Grid.Column="1" Toggled="WelcomeVoiceEnabled_Changed" OnContent="" OffContent="" MinWidth="44" AutomationProperties.Name="欢迎播报" />
+                                                </Grid>
+                                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                                                    <TextBlock Text="播报声音" VerticalAlignment="Center" />
+                                                    <ComboBox x:Name="WelcomeVoice" Grid.Column="1" SelectionChanged="WelcomeVoice_Changed" AutomationProperties.Name="播报声音">
+                                                        <ComboBoxItem Content="女声 · Clara" />
+                                                        <ComboBoxItem Content="女声 2 · Clara" />
+                                                        <ComboBoxItem Content="男声 · Adam" />
+                                                        <ComboBoxItem Content="男声 2 · Morgan" />
+                                                    </ComboBox>
+                                                    <Button Grid.Column="2" Style="{StaticResource HarborPill}" Content="试听播报" Click="PreviewWelcomeVoice_Click" />
+                                                </Grid>
+                                                <Grid ColumnDefinitions="90,*,50" ColumnSpacing="14" MinHeight="26">
+                                                    <TextBlock Text="声音" FontSize="13" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=WelcomeVolume}" FontSize="11" Opacity="0.72" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                                                    <Slider x:Name="WelcomeVolume" Minimum="0" Maximum="100" StepFrequency="1" ValueChanged="WelcomeVolume_Changed" Grid.Column="1" AutomationProperties.Name="欢迎播报音量" />
+                                                </Grid>
+                                                <Grid ColumnDefinitions="90,*,50" ColumnSpacing="14" MinHeight="26">
+                                                    <TextBlock Text="动画时长" FontSize="13" VerticalAlignment="Center" />
+                                                    <Slider x:Name="WelcomeDuration" Grid.Column="1" Minimum="3.8" Maximum="7" StepFrequency="0.1" SmallChange="0.1" LargeChange="0.5" ValueChanged="WelcomeDuration_Changed" AutomationProperties.Name="动画时长（秒）" />
+                                                    <TextBlock x:Name="WelcomeDurationLabel" Grid.Column="2" FontSize="11" Opacity="0.72" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                                                </Grid>
+                                                <Button x:Name="WelcomePreviewButton" Style="{StaticResource HarborProminentPill}" Content="预览" Click="PreviewWelcome_Click" HorizontalAlignment="Left" />
                                             </StackPanel>
                                         </local:HarborGlassCard>
+                                        <TextBlock x:Name="WelcomeGreeting" FontSize="43" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,24" />
                                     </StackPanel>
                                     <StackPanel x:Name="RuntimeSettings" Spacing="22" Visibility="Collapsed">
                                         <local:HarborGlassCard x:Name="SettingsTranslation" Style="{StaticResource HarborPanel}" CornerRadius="24" Padding="24">
@@ -859,15 +883,62 @@
                             </StackPanel>
                         </ScrollViewer>
                         <ScrollViewer x:Name="FriendsPage" Visibility="Collapsed" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
-                            <StackPanel Spacing="20" Padding="1,1,0,24">
-                                <local:HarborGlassCard Style="{StaticResource HarborPanel}" CornerRadius="22" Padding="22">
-                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                                        <TextBlock x:Name="FriendIdentityLabel" VerticalAlignment="Center" TextWrapping="Wrap" />
-                                        <Button Grid.Column="1" Style="{StaticResource HarborPill}" Content="身份与共享设置" Click="FriendIdentity_Click" />
-                                        <Button Grid.Column="2" Style="{StaticResource HarborPill}" Content="复制好友码" Click="CopyFriendCode_Click" />
-                                    </Grid>
+                            <StackPanel Spacing="22" Padding="1,1,0,24">
+                                <local:HarborGlassCard x:Name="FriendIdentityCard" Style="{StaticResource HarborPanel}" CornerRadius="22" Padding="22">
+                                    <StackPanel Spacing="12">
+                                        <Button x:Name="FriendIdentityHeader" Style="{StaticResource HarborDisclosureHeader}"
+                                                Click="FriendIdentity_Click" AutomationProperties.ItemStatus="已收起">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock x:Name="FriendIdentityHeaderText" Text="创建或恢复好友身份" FontSize="16" FontWeight="SemiBold" />
+                                                <TextBlock x:Name="FriendIdentityChevron" Grid.Column="1" Text="⌄" FontSize="16" AutomationProperties.AccessibilityView="Raw" />
+                                            </Grid>
+                                        </Button>
+                                        <StackPanel x:Name="FriendIdentityBody" Spacing="14" Visibility="Collapsed">
+                                            <Button x:Name="FriendServiceHeader" Style="{StaticResource HarborDisclosureHeader}"
+                                                    Click="FriendService_Click" AutomationProperties.ItemStatus="已收起">
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <TextBlock Text="高级：自建好友服务" />
+                                                    <TextBlock x:Name="FriendServiceChevron" Grid.Column="1" Text="⌄" AutomationProperties.AccessibilityView="Raw" />
+                                                </Grid>
+                                            </Button>
+                                            <StackPanel x:Name="FriendServiceSettings" Spacing="8" Visibility="Collapsed">
+                                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                                    <TextBox x:Name="FriendServiceAddress" PlaceholderText="https://friends.example.com" AutomationProperties.Name="好友服务地址" />
+                                                    <Button Grid.Column="1" Style="{StaticResource HarborPill}" Content="保存" Click="SaveFriendService_Click" />
+                                                    <Button Grid.Column="2" Style="{StaticResource HarborPill}" Content="使用内置服务" Click="UseBundledFriendService_Click" />
+                                                </Grid>
+                                                <TextBlock Text="默认服务已内置，正常使用无需修改。更换服务会切换到该服务上的独立好友身份。" FontSize="11" Opacity="0.72" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <StackPanel x:Name="FriendSignInForm" Spacing="10">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                    <TextBox x:Name="FriendNickname" PlaceholderText="好友昵称" MaxLength="40" AutomationProperties.Name="好友昵称" />
+                                                    <Button x:Name="CreateFriendIdentityButton" Grid.Column="1" Style="{StaticResource HarborPill}" Content="创建好友身份" Click="CreateFriendIdentity_Click" />
+                                                </Grid>
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                    <PasswordBox x:Name="FriendRecovery" PlaceholderText="恢复密钥" MaxLength="256" AutomationProperties.Name="好友恢复密钥" />
+                                                    <Button x:Name="RestoreFriendIdentityButton" Grid.Column="1" Style="{StaticResource HarborPill}" Content="恢复身份" Click="RestoreFriendIdentity_Click" />
+                                                </Grid>
+                                                <TextBlock Text="最近游戏和皮肤由你选择共享。请妥善保管恢复密钥，以便在其他设备恢复同一好友身份。" FontSize="11" Opacity="0.72" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                            <StackPanel x:Name="FriendSyncSettings" Spacing="12" Visibility="Collapsed">
+                                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                                    <TextBlock x:Name="FriendIdentityLabel" VerticalAlignment="Center" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                                    <Button Grid.Column="1" Style="{StaticResource HarborPill}" Content="复制好友码" Click="CopyFriendCode_Click" />
+                                                    <Button Grid.Column="2" Style="{StaticResource HarborPill}" Content="导出恢复密钥…" Click="ExportFriendRecovery_Click" />
+                                                </Grid>
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                    <TextBlock Text="向双方确认的好友共享最近游戏" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                                    <ToggleSwitch x:Name="FriendPlaySharing" Grid.Column="1" Toggled="FriendPlaySharing_Changed" MinWidth="44" OnContent="" OffContent="" AutomationProperties.Name="共享最近游戏" />
+                                                </Grid>
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <Button x:Name="ShareFriendSkinButton" Style="{StaticResource HarborPill}" Content="共享当前账号皮肤" Click="ShareFriendSkin_Click" />
+                                                    <Button x:Name="ClearFriendSkinButton" Style="{StaticResource HarborPill}" Content="取消皮肤共享" Click="ClearFriendSkin_Click" Visibility="Collapsed" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </StackPanel>
                                 </local:HarborGlassCard>
-                                <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                <Grid x:Name="FriendActions" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Visibility="Collapsed">
                                     <TextBox x:Name="AddFriendCode" PlaceholderText="输入好友码" MaxLength="12" />
                                     <Button Grid.Column="1" Style="{StaticResource HarborPill}" Content="添加好友" Click="AddFriend_Click" />
                                     <Button Grid.Column="2" x:Name="FriendRequestsButton" Style="{StaticResource HarborPill}" Content="好友申请" Click="FriendRequests_Click" />
@@ -1102,7 +1173,7 @@
                             <Button x:Name="WorkspaceStopButton" Style="{StaticResource HarborPill}" Content="关闭游戏" Click="StopGame_Click" Visibility="Collapsed" />
                             <DropDownButton Content="···" CornerRadius="16" AutomationProperties.Name="实例操作">
                                 <DropDownButton.Flyout>
-                                    <MenuFlyout>
+                                    <MenuFlyout ShouldConstrainToRootBounds="True" MenuFlyoutPresenterStyle="{StaticResource HarborInAppMenuStyle}">
                                         <MenuFlyoutItem x:Name="WorkspaceOpenDirectory" Text="打开实例目录" Click="OpenInstanceDirectory_Click" />
                                         <MenuFlyoutItem x:Name="WorkspaceRepair" Text="修复实例" Click="Repair_Click" />
                                         <MenuFlyoutItem x:Name="WorkspaceExport" Text="导出整合包" Click="ExportPack_Click" />
@@ -1337,7 +1408,21 @@
                 </Grid>
             </local:HarborGlassCard>
         </Grid>
-        <Grid x:Name="WindowChromeOverlay" Height="28" VerticalAlignment="Top">
+        <Grid x:Name="WelcomeOverlay" Background="#FA07090D" RequestedTheme="Dark" Canvas.ZIndex="30"
+              Visibility="Collapsed" TabFocusNavigation="Cycle" KeyDown="WelcomeOverlay_KeyDown">
+            <Grid x:Name="WelcomeParticleHost" IsHitTestVisible="False" />
+            <StackPanel x:Name="WelcomeTitle" Spacing="17" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="48,0">
+                <StackPanel.RenderTransform>
+                    <TranslateTransform x:Name="WelcomeTitleOffset" />
+                </StackPanel.RenderTransform>
+                <Image Source="ms-appx:///Assets/Brand/Mark.png" Width="64" Height="64" Margin="0,0,0,17" AutomationProperties.AccessibilityView="Raw" />
+                <TextBlock x:Name="WelcomeOverlayGreeting" FontSize="51" FontWeight="Medium" Foreground="White" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="MC Harbor" FontSize="12" CharacterSpacing="160" Foreground="#90FFFFFF" HorizontalAlignment="Center" />
+            </StackPanel>
+            <Button x:Name="WelcomeSkipButton" Style="{StaticResource HarborDisclosureHeader}" Content="跳过"
+                    Padding="10,6" Margin="28" Foreground="White" HorizontalAlignment="Right" VerticalAlignment="Bottom" Click="SkipWelcome_Click" />
+        </Grid>
+        <Grid x:Name="WindowChromeOverlay" Canvas.ZIndex="35" Height="28" VerticalAlignment="Top">
             <Border Margin="70,0,0,0" Background="Transparent" PointerPressed="ChromeDrag_PointerPressed" DoubleTapped="ChromeDrag_DoubleTapped" />
             <StackPanel x:Name="WindowControlGroup" Orientation="Horizontal" Spacing="0" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4,2,0,0" PointerEntered="ChromeButtons_PointerEntered" PointerExited="ChromeButtons_PointerExited">
                 <Button x:Name="ChromeCloseButton" Width="20" Height="24" Padding="0" Background="Transparent" BorderThickness="0" CornerRadius="10" Click="ChromeClose_Click" GotFocus="ChromeButton_Focused" LostFocus="ChromeButton_LostFocus" ToolTipService.ToolTip="关闭" AutomationProperties.Name="关闭 MC Harbor">

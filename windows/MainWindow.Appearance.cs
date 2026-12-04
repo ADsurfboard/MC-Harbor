@@ -28,7 +28,6 @@ public sealed partial class MainWindow
     private readonly UISettings _uiSettings = new();
     private WallpaperEntry[] _wallpapers = [];
     private volatile MediaPlayer? _wallpaperPlayer;
-    private MediaPlayer? _voicePlayer;
     private MediaPlayer? _interfacePlayer;
     private InMemoryRandomAccessStream? _interfaceAudioStream;
     private InterfaceSoundbank? _interfaceSoundbank;
@@ -60,6 +59,7 @@ public sealed partial class MainWindow
         ThemeMode.SelectedIndex = AppPaths.GetPreference("appearance", AppPaths.GetPreference("theme", "dark")) switch { "light" => 1, "ultraClear" => 2, "theme" => 3, _ => 0 };
         GlassEnabled.IsOn = PreferenceEnabled("glass", true);
         GlassTransparency.Value = ReadSettingNumber("glassTransparency", DefaultGlassTransparency, 0, 100);
+        GlassShadow.Value = ReadSettingNumber("glassShadow", DefaultGlassShadow, 0, 100);
         GlassBlur.Value = ReadSettingNumber("glassBlur", DefaultGlassBlur, 0, 40);
         WallpaperSoftness.Value = ReadSettingNumber("wallpaperSoftness", 0, 0, 24);
         WindowTransparency.Value = ReadSettingNumber("windowTransparency", 86, 0, 100);
@@ -67,8 +67,7 @@ public sealed partial class MainWindow
         PostLaunchMode.SelectedIndex = AppPaths.GetPreference("postLaunch", "keep") switch { "hide" => 1, "quit" => 2, _ => 0 };
         ReduceMotion.IsOn = PreferenceEnabled("reduceMotion");
         PerformanceMode.IsOn = PreferenceEnabled("performanceMode", false);
-        WelcomeVoice.SelectedIndex = (int)ReadSettingNumber("welcomeVoice", 1, 0, 4);
-        WelcomeVolume.Value = ReadSettingNumber("welcomeVolume", 65, 0, 100);
+        InitializeWelcomeSettings();
         InterfaceSounds.IsOn = PreferenceEnabled("interfaceSounds", true);
         InterfaceVolume.Value = ReadSettingNumber("interfaceVolume", 48, 0, 100);
         GameMemory.SelectedIndex = Math.Clamp((int)Math.Round(ReadSettingNumber("gameMemory", 3072, 2048, 6144) / 1024) - 2, 0, 4);
@@ -110,9 +109,11 @@ public sealed partial class MainWindow
     {
         if (_welcomePlayed) return;
         _welcomePlayed = true;
-        await RefreshWallpaperLibraryAsync();
         PlayInterfaceSound("startup");
-        if (!PerformanceMode.IsOn) PlayWelcome();
+        if (WelcomeAnimationEnabled.IsOn && _activationInstances.Count == 0
+            && Environment.GetEnvironmentVariable("SHENGGAN_SKIP_INTRO") != "1")
+            StartWelcome();
+        await RefreshWallpaperLibraryAsync();
     }
 
     private static bool PreferenceEnabled(string name, bool fallback = false) =>
@@ -141,6 +142,11 @@ public sealed partial class MainWindow
         };
         if (key.Length == 0) return;
         SaveSetting(key, toggle.IsOn ? "true" : "false");
+        if (key == "performanceMode")
+        {
+            WelcomePreviewButton.IsEnabled = !toggle.IsOn && !HasRunningGames;
+            if (toggle.IsOn) FinishWelcome();
+        }
         if (key == "interfaceSounds" && !toggle.IsOn)
         {
             _interfacePlayer?.Pause();
@@ -160,11 +166,13 @@ public sealed partial class MainWindow
         {
             nameof(GlassTransparency) => "glassTransparency",
             nameof(GlassBlur) => "glassBlur",
+            nameof(GlassShadow) => "glassShadow",
             _ => ""
         };
         if (key.Length == 0) return;
         SaveSetting(key, ((int)e.NewValue).ToString(CultureInfo.InvariantCulture));
-        ApplyTheme();
+        if (slider == GlassShadow) UpdateGlassShadowOpacity();
+        else ApplyTheme();
     }
 
     private void WallpaperTuning_Changed(object sender, RangeBaseValueChangedEventArgs e)
@@ -173,18 +181,6 @@ public sealed partial class MainWindow
         SaveSetting("wallpaperSoftness",
             ((int)e.NewValue).ToString(CultureInfo.InvariantCulture));
         QueueBackdropRefresh();
-    }
-
-    private void WelcomeVoice_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (_appearanceReady) SaveSetting("welcomeVoice", Math.Max(0, WelcomeVoice.SelectedIndex).ToString(CultureInfo.InvariantCulture));
-    }
-
-    private void WelcomeVolume_Changed(object sender, RangeBaseValueChangedEventArgs e)
-    {
-        if (!_appearanceReady) return;
-        SaveSetting("welcomeVolume", ((int)e.NewValue).ToString(CultureInfo.InvariantCulture));
-        if (_voicePlayer is not null) _voicePlayer.Volume = e.NewValue / 100;
     }
 
     private void InterfaceVolume_Changed(object sender, RangeBaseValueChangedEventArgs e)
@@ -442,28 +438,6 @@ public sealed partial class MainWindow
         }
     }
 
-    private void PreviewWelcome_Click(object sender, RoutedEventArgs e) => PlayWelcome();
-
-    private void PlayWelcome()
-    {
-        var name = WelcomeVoice.SelectedIndex switch
-        {
-            1 => "welcome.mp3", 2 => "welcome-female2.mp3",
-            3 => "welcome-male.mp3", 4 => "welcome-male2.mp3", _ => ""
-        };
-        if (name.Length == 0) return;
-        try
-        {
-            var path = Path.Combine(AppPaths.ApplicationDirectory, "Assets", "Voice", name);
-            if (!File.Exists(path)) return;
-            _voicePlayer ??= new MediaPlayer();
-            _voicePlayer.Volume = WelcomeVolume.Value / 100;
-            _voicePlayer.Source = MediaSource.CreateFromUri(new Uri(path));
-            _voicePlayer.Play();
-        }
-        catch (Exception error) { ShowStatus("无法播放欢迎语音：" + error.Message, InfoBarSeverity.Warning); }
-    }
-
     private async void OpenApplicationData_Click(object sender, RoutedEventArgs e)
     {
         try
@@ -500,7 +474,9 @@ public sealed partial class MainWindow
         CancelAccountSkinPreview();
         StopWallpaper();
         ReleaseBackdrop();
+        FinishWelcome(restoreFocus: false);
         _voicePlayer?.Dispose();
+        _voicePlayer = null;
         _interfacePlayer?.Dispose();
         _interfaceAudioStream?.Dispose();
         _interfacePlayer = null;

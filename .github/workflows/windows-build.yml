@@ -56,6 +56,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Check Windows layout and popup resources
+        run: |
+          python tests/windows-layout/check_glass_layout.py
+          if ($LASTEXITCODE -ne 0) { throw 'Windows glass layout check failed.' }
+          python tests/windows-layout/check_popup_glass.py
+          if ($LASTEXITCODE -ne 0) { throw 'Windows popup glass check failed.' }
       - name: Check source privacy
         run: |
           python tools/test-source-privacy.py

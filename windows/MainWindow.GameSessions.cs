@@ -70,6 +70,8 @@ public sealed partial class MainWindow
 
     private void UpdateGameSessionUi()
     {
+        WelcomePreviewButton.IsEnabled = !PerformanceMode.IsOn && !HasRunningGames;
+        if (HasRunningGames) FinishWelcome(restoreFocus: false);
         ApplyTheme();
         UpdateWallpaperPlayback();
         UpdateFeaturedLaunch();

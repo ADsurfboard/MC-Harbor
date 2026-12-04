@@ -1,6 +1,6 @@
 # Windows 移植开发入口
 
-> 当前工作区正在按 macOS 1.7.2 对齐；新功能、页面位置与验证边界见 [WINDOWS_LAYOUT.md](WINDOWS_LAYOUT.md)。本次已移除 Windows 专有的 2B 补译与账号迁移包入口，保留轻量离线补译及 Windows 凭据保护。下文部分构建与验收记录属于此前版本，应以本条和实际构建结果为准。
+Windows 当前对齐 macOS 1.7.2 主分支 `0eecf249`。双架构发行文件见 [1.7.2 Release](https://github.com/ADsurfboard/MC-Harbor/releases/tag/v1.7.2)，后续改动通过 [PR #8](https://github.com/ADsurfboard/MC-Harbor/pull/8) 验证。页面位置和尺寸见 [WINDOWS_LAYOUT.md](WINDOWS_LAYOUT.md)。
 
 正式负责人：**时咨月.**（[shiziyueyuan](https://github.com/shiziyueyuan)）。项目作者：**ADsurfboard**。
 
@@ -45,7 +45,7 @@ ARM64 输出为 `build/MC-Harbor-Windows-arm64-portable.zip` 与 `build/MC-Harbo
 
 ## 已接入功能
 
-本地 Windows 源码已同步上游 1.7.1，基线提交为 2e101df72dd97618f5cdab44bf9145c830867d1f。新增功能接入 WinUI 界面和 Windows Java 后端。
+1.7.2 将游戏进程与启动器分离。保留、隐藏或退出启动器均可继续运行游戏，下次打开可恢复游玩状态并关闭对应实例。后端边运行边发送短事件，显示日志有长度限制，完整游戏日志保存在实例目录。以下为早期 1.7.0 和 1.7.1 已接入的功能。
 
 | 上游更新 | Windows 实现 |
 | --- | --- |
@@ -72,6 +72,17 @@ ARM64 输出为 `build/MC-Harbor-Windows-arm64-portable.zip` 与 `build/MC-Harbo
 
 现有证据包括 Windows 10 22H2 x64 上 WinUI 主窗口正常显示、同一便携应用重复打开转到已运行窗口、正常关闭进程，以及固定 HMCL 后端的版本安装、实例扫描和 Minecraft 1.20.1 离线启动。独立后端检查覆盖 NBT 读写、原件备份、路径与哈希校验、翻译占位符、CFPA 导入和 Modrinth / CurseForge 文件计划。
 
-当前提供 x64 便携 ZIP 和中文 MSI。在线账号、Mac 钥匙串迁移、Windows 11、ARM64、跨公网联机和翻译对游戏帧时间的影响仍需在目标设备验收。玻璃滚动修复采用固定窗口底图，并校正卡片越过窗口边缘时的壁纸取样比例。小按钮和主操作按钮具有磨砂底层、边缘高光及可调阴影。最新界面仍需人工核验滚动观感。MSI 已通过 Windows Installer 管理解包，全部程序与许可证文件均按 SHA-256 核对；便携 ZIP 的全部程序文件也已通过逐项 SHA-256 校验。发布整理另外排除了 Python 字节码缓存和本机构建路径。普通安装、升级和卸载流程需要另行验收。当前本地生成的程序与安装包尚无发行证书签名。
+### 先前要求核对
+
+| 要求 | 当前交付与验证边界 |
+| --- | --- |
+| 双架构与安装 | x64 支持 Windows 10 1809 起，ARM64 需 Windows 11 24H2 起。两者具有自包含便携 ZIP 和 MSI，云端检查覆盖运行库架构、后台命令和真实注册表的版本判断。用户设备上的安装、升级和卸载仍需验收。 |
+| 账号与迁移 | 按账号页“导入 HMCL 账号”只读导入两代配置。缺少可用在线凭据会标记重新登录，Windows 凭据由 DPAPI 保护。Mac 钥匙串授权需在原系统使用，Windows 客户端通过重新登录恢复在线账号。旧 Mac 加密迁移包入口已移除，好友身份仍支持恢复密钥。 |
+| 汉化与游戏性能 | 实例管理的“汉化”页提供社区译文、本机 OPUS-MT INT8、在线补译与人工编辑。Windows 专有 2B 补译已移除。游戏运行时暂停本机推理，退出后从未译项继续。真实模型速度、内存和游戏帧时间尚需在目标硬件测量。 |
+| 界面和交互 | 窗口内三色按钮、仓库品牌图标、思源宋体和 Fluent 图标已接入。玻璃卡片覆盖各主页面，可调通透、模糊和阴影。设置面板的圆角与边距依 Mac 源码核对。下拉菜单、折叠观感及各页面像素位置仍需实机对照。 |
+| 声音与动画 | 本地欢迎语音和预览已接入。JDSherbert 界面音效使用按许可准备的 soundbank，未提供该素材的云端构建仍可运行。 |
+| 源码和签名 | 对应源码与发行包已做隐私检查，Release 提供 SHA-256 校验。公开 MSI 仍未签名，免费申请路线见 [WINDOWS_RELEASE.md](WINDOWS_RELEASE.md)。 |
+
+玻璃滚动采用固定窗口底图，卡片越过窗口边缘时会校正壁纸取样比例。真实账号、跨公网联机、不同游戏和模组的运行仍需实机验收。
 
 只在 windows 分支提交 Windows 工作。跨平台公共改动按上游流程交由 ADsurfboard 审核。Windows 专用标签使用 windows-*。项目分工与署名见 [GOVERNANCE.md](../GOVERNANCE.md)。

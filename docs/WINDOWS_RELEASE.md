@@ -1,6 +1,6 @@
 # Windows 1.7.1 x64 发行说明
 
-本页记录已发布的 x64 1.7.1 附件。后续 ARM64 开发与测试构建见 [WINDOWS_ARM64.md](WINDOWS_ARM64.md)，不改变本页原 x64 发行附件的校验值或验证结论。
+本页保留 x64 1.7.1 的历史发行说明。x64 与 ARM64 的 1.7.2 安装包、便携包、对应源码和 SHA-256 清单见 [GitHub Release 1.7.2](https://github.com/ADsurfboard/MC-Harbor/releases/tag/v1.7.2)。ARM64 安装要求与兼容进程说明见 [WINDOWS_ARM64.md](WINDOWS_ARM64.md)。
 
 项目作者为 ADsurfboard，Windows 移植负责人为时咨月.（shiziyueyuan）。本版以普通版 1.7.1 源码为公共基线，提交到上游 `windows` 分支审核；Windows 专用标签使用 `windows-*`。
 
@@ -14,7 +14,7 @@
 
 安装版数据保存在 `%LOCALAPPDATA%\MCHarbor`。发行附件不包含账号、游戏、存档、个人壁纸、翻译模型或玩家配置。需要在使用时安装或下载的模型与外部服务仍由用户选择。
 
-本次程序和 MSI **未使用公开可信证书签名**。免费开源签名服务需要另行申请和审核；本发行版不宣称已获该服务批准。
+现有程序和 MSI 未签名。可由项目维护团队申请 [SignPath Foundation 的免费开源签名](https://signpath.org/terms)，它支持 [Authenticode 签署 MSI 与 EXE](https://docs.signpath.io/artifact-configuration/reference)。获批后可用对应源码的云端构建产物签署启动器及两种架构的 MSI，再生成便携 ZIP 和校验清单。
 
 旧 MSI 在部分 Windows 10／11 上会把 Windows Installer 报告的兼容内部版本 `9600` 用于最低系统要求检查，导致符合要求的设备被拒绝。修正后的 MSI 从 64 位系统注册表读取实际内部版本，仍要求 64 位 Windows 10 1809 或更新版本。打包时在受限的 MSI 会话中检查实际注册表取值、最低版本边界和已安装产品的维护路径。
 

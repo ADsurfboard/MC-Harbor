@@ -29,6 +29,15 @@ assert by_name["FeaturedGameCard"].get("CornerRadius") == "28"
 assert by_name["WorkspaceSurface"].get("CornerRadius") == "28"
 for name in ("SettingsPalette", "SettingsThemeScopes", "SettingsCollectionDisplay", "SettingsGlass", "SettingsWallpaper", "SettingsSounds", "SettingsDependencies", "SettingsGameOptions"):
     assert by_name[name].get("CornerRadius") == "24" and by_name[name].get("Padding") == "24", name
+identity_card = by_name["FriendIdentityCard"]
+assert identity_card.get("CornerRadius") == identity_card.get("Padding") == "22"
+for name in ("FriendIdentityBody", "FriendServiceSettings"):
+    panel = by_name[name]
+    assert panel in list(identity_card.iter()) and panel.get("Visibility") == "Collapsed"
+    assert panel.get("Height") is None and panel.get("MinHeight") is None, "Collapsed settings must not reserve card height."
+assert by_name["GlassShadow"] in list(by_name["SettingsWallpaper"].iter()), "Keep shadow adjustment in the background card."
+assert by_name["WelcomeOverlay"].get("Visibility") == "Collapsed"
+assert int(by_name["WindowChromeOverlay"].get("Canvas.ZIndex")) > int(by_name["WelcomeOverlay"].get("Canvas.ZIndex"))
 border = next(node for node in style if node.get("Property") == "BorderThickness")
 assert border.get("Value") == "0.7", "Default glass border should match the Mac material's 0.7-point stroke."
 runtime = by_name["RuntimeSettings"]

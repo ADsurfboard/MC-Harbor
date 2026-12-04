@@ -73,8 +73,33 @@ with tempfile.TemporaryDirectory(prefix="harbor-arm-check-") as temporary:
     offline = invoke(java, base / "account", {"command": "offlineAccount", "username": "FixtureUser"}, modules)
     if offline.get("metadata", {}).get("kind") != "offline":
         raise RuntimeError("Offline account fixture did not return its expected schema.")
+
+    legacy_file = base / "legacy/hmcl.json"
+    modern_file = base / "modern/config/accounts.json"
+    legacy_file.parent.mkdir()
+    modern_file.parent.mkdir(parents=True)
+    legacy_id = "ff4218f0-8dc3-4525-beda-6aae828655a4"
+    online_id = "06ccfe34-b55a-4d11-9645-92617e61e52c"
+    legacy_config = {"accounts": [{"type": "offline", "username": "LegacyFixture", "uuid": legacy_id}]}
+    modern_config = {"accounts": [
+        {**offline["hmclMetadata"], "type": "offline"},
+        {"type": "microsoft", "accountID": online_id, "profileID": online_id, "profileName": "OnlineFixture"},
+    ]}
+    for path, config in ((legacy_file, legacy_config), (modern_file, modern_config)):
+        path.write_text(json.dumps(config), encoding="utf-8")
+    source_bytes = (legacy_file.read_bytes(), modern_file.read_bytes())
+    migrated = invoke(java, base / "migration", {"command": "migrate",
+                      "migrationFiles": [str(legacy_file), str(modern_file)]}, modules)
+    migrated_by_name = {account["metadata"]["name"]: account for account in migrated["accounts"]}
+    if (migrated["metadataFiles"] != 2 or set(migrated_by_name) != {"LegacyFixture", "FixtureUser", "OnlineFixture"}
+            or migrated_by_name["LegacyFixture"]["metadata"]["uuid"].lower() != legacy_id
+            or migrated_by_name["LegacyFixture"].get("requiresReauth")
+            or migrated_by_name["FixtureUser"].get("requiresReauth")
+            or migrated_by_name["OnlineFixture"].get("requiresReauth") is not True
+            or source_bytes != (legacy_file.read_bytes(), modern_file.read_bytes())):
+        raise RuntimeError("Legacy HMCL migration failed its read-only or reauthentication contract.")
     print(json.dumps({"nativeJava": native["javaArchitecture"], "javaFxModules": modules,
                       "gameJava": game["javaArchitecture"], "gamePlatform": game["gamePlatform"],
                       "systemPlatform": game["systemPlatform"], "javaInspection": "passed",
                       "resourceScan": "passed", "localizationOpenAndScan": "passed",
-                      "offlineAccount": "passed", "realPlayerData": False}))
+                      "offlineAccount": "passed", "legacyAccountMigration": "passed", "realPlayerData": False}))

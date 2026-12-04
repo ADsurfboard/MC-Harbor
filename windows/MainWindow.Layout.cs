@@ -90,9 +90,9 @@ public sealed partial class MainWindow
         ("外观 · 主题范围与反色", "反色 主要文字 辅助文字 按钮背景 图标 边框 对比度", "appearance", SettingsThemeScopes),
         ("外观 · 模组夹信息显示", "模组 图标 加载器 版本 收藏时间 简介 作者 信息量", "appearance", SettingsCollectionDisplay),
         ("外观 · 外观模式", "主题 深色 浅色 通透", "appearance", SettingsGlass),
-        ("外观 · 背景", "壁纸库 图片 视频 MP4 预览 重命名 毛玻璃 玻璃通透 窗口透明 壁纸柔化 后景材质", "appearance", SettingsWallpaper),
+        ("外观 · 背景", "壁纸库 图片 视频 MP4 预览 重命名 毛玻璃 玻璃通透 窗口透明 壁纸柔化 后景材质 阴影", "appearance", SettingsWallpaper),
         ("外观 · 动态与声音", "独家优化 减少动态效果 音效 声音 音量 性能", "appearance", SettingsSounds),
-        ("欢迎动画 · 启动播报", "欢迎 语音 播报 静音 音量 试听", "welcome", SettingsVoice),
+        ("欢迎动画 · 启动欢迎", "欢迎 显示名字 用户名 动画时长 预览 语音 播报 静音 音量 试听", "welcome", SettingsVoice),
         ("运行 · 翻译与账号授权", "翻译 API 密钥 Qwen 阿里 B站 MyMemory Google 凭据", "runtime", SettingsTranslation),
         ("运行 · 游戏", "目录 路径 Minecraft Java 内存", "runtime", SettingsPaths),
         ("运行 · 启动器", "游戏启动后 保持可见 隐藏 退出 后台会话", "runtime", SettingsLauncher),
@@ -103,6 +103,20 @@ public sealed partial class MainWindow
         ("维护 · 贡献者", "贡献者 反馈 致谢", "maintenance", ContributorRows),
         ("维护 · 关于", "关于 版本 GPL 许可", "maintenance", SettingsAbout)
     ];
+
+    private void SettingsSearch_Loaded(object sender, RoutedEventArgs e)
+    {
+        SettingsSearch.ApplyTemplate();
+        // The stock WinUI search template opens its suggestions in a separate window.
+        if (VisualTreeHelper.GetChildrenCount(SettingsSearch) > 0
+            && VisualTreeHelper.GetChild(SettingsSearch, 0) is Grid templateRoot)
+        {
+            var popup = templateRoot.Children.OfType<Microsoft.UI.Xaml.Controls.Primitives.Popup>()
+                .FirstOrDefault(child => child.Name == "SuggestionsPopup");
+            if (popup is { IsOpen: false, ShouldConstrainToRootBounds: false })
+                popup.ShouldConstrainToRootBounds = true;
+        }
+    }
 
     private void SettingsSearch_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs e)
     {

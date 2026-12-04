@@ -37,7 +37,7 @@ MSI 从 64 位注册表读取实际的 Windows 内部版本号。打包时会确
 
 固定 Full JDK 附带一个未被其他原生二进制引用的 x64 `vcruntime140_1.dll`。准备脚本仅在其 SHA-256 与记录一致、且未发现其他 EXE/DLL 引用时，从生成的 ARM64 运行时排除该文件。其余 ARM64 VC 运行库与许可证完整保留；最终文件架构检查不为该目录放宽限制。
 
-x64 继续使用 `-Architecture x64`，两个目标分别使用独立的构建中间目录和发布目录，可在同一检出中连续构建。MSI 升级标识沿用既有 Windows 版；同版本架构替换按主要升级处理。ARM64 和 x64 安装版使用相同安装目录，不支持并排安装。便携版可解压到不同目录，各自保留自己的 `MCHarborData`。
+x64 继续使用 `-Architecture x64`。依赖恢复文件按项目隔离，两个目标分别使用自己的发布目录，可在同一检出中连续构建。MSI 升级标识沿用既有 Windows 版；同版本架构替换按主要升级处理。ARM64 和 x64 安装版使用相同安装目录，不支持并排安装。便携版可解压到不同目录，各自保留自己的 `MCHarborData`。
 
 ## 数据与升级
 
@@ -51,7 +51,9 @@ x64 继续使用 `-Architecture x64`，两个目标分别使用独立的构建�
 python tools/test-source-privacy.py
 python tools/check-source-privacy.py
 dotnet run --project tests/windows-platform-checks/PlatformChecks.csproj -c Release
-dotnet run --project tests/windows-local-transport/LocalTransportChecks.csproj -c Release
+dotnet run --project tests/windows-game-sessions/SessionChecks.csproj -c Release
+python tests/windows-layout/check_glass_layout.py
+python tests/windows-layout/check_popup_glass.py
 python tools/check-windows-payload.py --directory build/MC-Harbor-Windows-arm64 --architecture arm64
 # 以下命令必须在 ARM64 Windows 上执行；只使用临时空目录，不读取玩家数据。
 python tools/check-windows-backend.py --directory build/MC-Harbor-Windows-arm64 --architecture arm64
