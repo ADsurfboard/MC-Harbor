@@ -1,6 +1,5 @@
 import AppKit
 import SwiftUI
-import UniformTypeIdentifiers
 
 public enum HarborAppearance: String, Codable, CaseIterable, Identifiable {
     case dark, light, ultraClear, theme
@@ -18,7 +17,7 @@ public struct WallpaperSettings: Codable, Equatable {
     public var transparency: Double = 0.86
     public var dimming: Double = 0.04
     public var blur: Double = 0
-    public var backdropBlur: Double = 28
+    public var backdropBlur: Double = 0
 }
 enum HarborPostLaunch: String, Codable, CaseIterable, Identifiable {
     case keep, hide, quit
@@ -41,27 +40,27 @@ struct NativePreferences: Codable {
     var themeCustomization = HarborThemeSettings()
     var collectionDisplay = CollectionDisplaySettings()
     var knownLibraries:[String] = []
-    var appearance: HarborAppearance = .ultraClear
+    var appearance: HarborAppearance = .light
     var wallpaper = WallpaperSettings()
     var reduceMotion = false
-    var performanceMode = false
-    var gameRoot = FileManager.default.fileExists(atPath:"/Applications/.minecraft") ? "/Applications/.minecraft":NativePaths.root.appendingPathComponent("game").path
+    var performanceMode = true
+    var gameRoot = NativePaths.root.appendingPathComponent("game").path
     var selectedGame = ""
     var favorites: Set<String> = []
     var postLaunch: HarborPostLaunch = .keep
     var memory = 3072
-    var javaPath = NativePaths.resources.appendingPathComponent("Runtime/bin/java").path
+    var javaPath = ""
     var downloadSource = "auto"
     var downloadThreads = 8
     var completeDependencies = false
     var translateModDescriptions = true
-    var introEnabled = true
+    var introEnabled = false
     var voiceEnabled = true
     var welcomeVoice:WelcomeVoice = .female
     var introVolume: Double = 0.65
     var username = "Player"
     var introDuration: Double = 4.8
-    var soundsEnabled = true
+    var soundsEnabled = false
     var soundVolume: Double = 0.48
     var instanceOptions: [String:InstanceOptions] = [:]
     var nickname: [String:String] = [:]
@@ -124,9 +123,11 @@ enum NativePaths {
     static var root: URL {
         if let value=ProcessInfo.processInfo.environment["SHENGGAN_DATA_DIR"] { return URL(fileURLWithPath:value,isDirectory:true) }
         let parent=Bundle.main.bundleURL.deletingLastPathComponent()
-        if FileManager.default.fileExists(atPath:parent.appendingPathComponent("MCHarbor.portable").path) { return parent.appendingPathComponent("MCHarborData",isDirectory:true) }
-        if FileManager.default.fileExists(atPath:parent.appendingPathComponent("Shenggan.portable").path) { return parent.appendingPathComponent("ShengganData",isDirectory:true) }
-        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/ShengganLauncher",isDirectory:true)
+        if FileManager.default.fileExists(atPath:parent.appendingPathComponent("MCHarborLight.portable").path) {
+            return parent.appendingPathComponent("MCHarborLightData",isDirectory:true)
+        }
+        return FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/MC Harbor Light",isDirectory:true)
     }
     static var resources: URL {if let path=ProcessInfo.processInfo.environment["SHENGGAN_BACKEND_RESOURCES"]{return URL(fileURLWithPath:path)};return Bundle.main.resourceURL! }
     static func prepare() { try? FileManager.default.createDirectory(at:root,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700]) }

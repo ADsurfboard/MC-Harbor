@@ -35,7 +35,7 @@ struct WorldEditorPanel:View {
     private var changes:[String:String]{draft.filter{key,value in snapshot?.values[key]?.string != value}}
     var body:some View {
         VStack(spacing:0){
-            HStack(spacing:14){Image(systemName:"square.and.pencil").font(.system(size:23,weight:.light)).foregroundStyle(model.controlTint);VStack(alignment:.leading,spacing:4){Text("编辑存档").font(.system(size:24,weight:.semibold));Text(world.name+" · "+(snapshot?.version ?? game.version)).font(.system(size:11)).harborSecondaryText().lineLimit(1)};Spacer();Button{close()}label:{HarborSymbol(systemName:"xmark").frame(width:16,height:18)}.buttonStyle(HarborButtonStyle()).disabled(busy).help("关闭存档编辑")}.padding(26)
+            HStack(spacing:14){HarborSymbol(systemName:"square.and.pencil").font(.system(size:23,weight:.light)).foregroundColor(model.controlTint);VStack(alignment:.leading,spacing:4){Text("编辑存档").font(.system(size:24,weight:.semibold));Text(world.name+" · "+(snapshot?.version ?? game.version)).font(.system(size:11)).harborSecondaryText().lineLimit(1)};Spacer();Button{close()}label:{HarborSymbol(systemName:"xmark").frame(width:16,height:18)}.buttonStyle(HarborButtonStyle()).disabled(busy).harborHelp("关闭存档编辑")}.padding(26)
             Divider().opacity(0.25)
             if let snapshot {
                 ScrollView{VStack(alignment:.leading,spacing:20){
@@ -57,19 +57,24 @@ struct WorldEditorPanel:View {
                 }.padding(24)}.disabled(busy)
             }else{VStack(spacing:15){if busy{HarborActivityIndicator();Text("正在读取存档").font(.system(size:12))}else{HarborSymbol(systemName:"exclamationmark.triangle").font(.system(size:28,weight:.light));Text(error.isEmpty ? "未能读取存档":error).font(.system(size:12)).multilineTextAlignment(.center);Button("重新读取"){load()}.buttonStyle(HarborButtonStyle())}}.padding(30).frame(maxWidth:.infinity,maxHeight:.infinity)}
             Divider().opacity(0.25)
-            HStack(spacing:12){VStack(alignment:.leading,spacing:4){Text(error.isEmpty ? status.isEmpty ? "保存前自动备份修改涉及的 NBT 文件":status:error).font(.system(size:11)).foregroundStyle(error.isEmpty ? Color.secondary:Color.orange).lineLimit(2);if let backup{Button("查看本次备份"){NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath:backup)])}.font(.system(size:10)).buttonStyle(HarborBareButtonStyle())}};Spacer();if busy{HarborActivityIndicator().controlSize(.small)};Button("重新读取"){if dirty{pendingPlayer=snapshot?.player;confirmDiscard=true}else{load(player:snapshot?.player)}}.buttonStyle(HarborButtonStyle()).disabled(busy || snapshot==nil);Button("保存修改"){save()}.buttonStyle(HarborButtonStyle(prominent:true)).disabled(busy || !dirty).keyboardShortcut("s",modifiers:.command)}.padding(.horizontal,24).padding(.vertical,17)
+            HStack(spacing:12){VStack(alignment:.leading,spacing:4){Text(error.isEmpty ? status.isEmpty ? "保存前自动备份修改涉及的 NBT 文件":status:error).font(.system(size:11)).foregroundColor(error.isEmpty ? Color.secondary:Color.orange).lineLimit(2);if let backup{Button("查看本次备份"){NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath:backup)])}.font(.system(size:10)).buttonStyle(HarborBareButtonStyle())}};Spacer();if busy{HarborActivityIndicator().harborControlSize(.small)};Button("重新读取"){if dirty{pendingPlayer=snapshot?.player;confirmDiscard=true}else{load(player:snapshot?.player)}}.buttonStyle(HarborButtonStyle()).disabled(busy || snapshot==nil);Button("保存修改"){save()}.buttonStyle(HarborButtonStyle(prominent:true)).disabled(busy || !dirty)}.padding(.horizontal,24).padding(.vertical,17)
         }
-        .task{load()}
-        .confirmationDialog("放弃尚未保存的修改？",isPresented:$confirmDiscard,titleVisibility:.visible){Button("放弃修改",role:.destructive){if let pendingPlayer{load(player:pendingPlayer);self.pendingPlayer=nil}else{model.modal=nil}};Button("继续编辑",role:.cancel){pendingPlayer=nil}}
+        .harborTask{load()}
+        .alert(isPresented: $confirmDiscard) {
+            Alert(title: Text("放弃尚未保存的修改？"), primaryButton: .destructive(Text("放弃修改")) {
+                if let pendingPlayer { load(player: pendingPlayer); self.pendingPlayer = nil }
+                else { model.modal = nil }
+            }, secondaryButton: .cancel(Text("继续编辑")) { pendingPlayer = nil })
+        }
         .onExitCommand{close()}
     }
     private var estimatedXP:String{guard let n=Double(draft["xpLevel"] ?? ""),let p=Double(draft["xpProgress"] ?? ""),n>=0,n<=21863,p>=0,p<1 else{return "—"};let base=n<=16 ? n*n+6*n:n<=31 ? 2.5*n*n-40.5*n+360:4.5*n*n-162.5*n+2220;let next=n>=30 ? 112+(n-30)*9:n>=15 ? 37+(n-15)*5:7+2*n;return String(format:"%.0f",base+floor(next*p))}
-    private func group<C:View>(_ title:String,@ViewBuilder content:()->C)->some View{VStack(alignment:.leading,spacing:18){Text(title).font(.system(size:16,weight:.semibold));content()}.padding(21).frame(maxWidth:.infinity,alignment:.leading).background(Color.primary.opacity(0.035),in:RoundedRectangle(cornerRadius:19))}
+    private func group<C:View>(_ title:String,@ViewBuilder content:()->C)->some View{VStack(alignment:.leading,spacing:18){Text(title).font(.system(size:16,weight:.semibold));content()}.padding(21).frame(maxWidth:.infinity,alignment:.leading).harborFill(Color.primary.opacity(0.035),in:RoundedRectangle(cornerRadius:19))}
     @ViewBuilder private func field(_ title:String,key:String,numeric:Bool=true,note:String="")->some View {
-        if snapshot?.values[key] != nil{VStack(alignment:.leading,spacing:7){HStack{Text(title).font(.system(size:12));if !note.isEmpty{Text(note).font(.system(size:10)).harborSecondaryText()}};TextField(title,text:binding(key)).textFieldStyle(.roundedBorder).font(.system(size:13,design:numeric ? .monospaced:.default)).accessibilityIdentifier("world-"+key)}.frame(maxWidth:.infinity,alignment:.leading)}
+        if snapshot?.values[key] != nil{VStack(alignment:.leading,spacing:7){HStack{Text(title).font(.system(size:12));if !note.isEmpty{Text(note).font(.system(size:10)).harborSecondaryText()}};TextField(title,text:binding(key)).textFieldStyle(.roundedBorder).font(.system(size:13,design:numeric ? .monospaced:.default)).harborAXIdentifier("world-"+key)}.frame(maxWidth:.infinity,alignment:.leading)}
     }
     @ViewBuilder private func choice(_ title:String,key:String,items:[String])->some View{if snapshot?.values[key] != nil{VStack(alignment:.leading,spacing:7){Text(title).font(.system(size:12));Picker(title,selection:binding(key)){ForEach(Array(items.enumerated()),id:\.offset){index,name in Text(name).tag(String(index))}}.labelsHidden().frame(maxWidth:.infinity)}.frame(maxWidth:.infinity)}}
-    @ViewBuilder private func flag(_ title:String,key:String)->some View{if snapshot?.values[key] != nil{Toggle(title,isOn:Binding(get:{draft[key]=="1"},set:{draft[key]=$0 ? "1":"0"})).font(.system(size:12)).toggleStyle(.switch).controlSize(.small)}}
+    @ViewBuilder private func flag(_ title:String,key:String)->some View{if snapshot?.values[key] != nil{Toggle(title,isOn:Binding(get:{draft[key]=="1"},set:{draft[key]=$0 ? "1":"0"})).font(.system(size:12)).toggleStyle(CheckboxToggleStyle()).harborControlSize(.small)}}
     private func binding(_ key:String)->Binding<String>{Binding(get:{draft[key] ?? ""},set:{draft[key]=$0})}
     private func close(){guard !busy else{return};if dirty{pendingPlayer=nil;confirmDiscard=true}else{model.modal=nil}}
     private func input(_ command:String,player:String?=nil)->[String:Any]{var value:[String:Any]=["command":command,"runDirectory":game.runDirectory,"world":world.name];if let player{value["player"]=player};return value}

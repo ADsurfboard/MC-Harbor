@@ -26,8 +26,8 @@ private struct ContributorAvatar: View {
         Group {
             if let image = NSImage(contentsOf: NativePaths.resources.appendingPathComponent("Contributors/" + entry.avatar)) {
                 Image(nsImage: image).resizable().scaledToFill().scaleEffect(entry.id == "flowerbank" ? 1.17 : 1)
-            } else { Image(systemName: "person.crop.circle.fill").resizable().scaledToFit() }
-        }.frame(width: 52, height: 52).clipShape(Circle()).accessibilityHidden(true)
+            } else { HarborSymbol(systemName: "person.crop.circle.fill").resizable().scaledToFit() }
+        }.frame(width: 52, height: 52).clipShape(Circle()).accessibility(hidden:true)
     }
 }
 
@@ -43,7 +43,7 @@ struct ContributorsPanel: View {
                         ForEach(entry.contributions, id: \.self) { contribution in
                             Text(contribution).font(.system(size: 11)).harborSecondaryText().fixedSize(horizontal: false, vertical: true)
                         }
-                        if let url = entry.url { Link("GitHub 主页", destination: url).buttonStyle(HarborButtonStyle()) }
+                        if let url = entry.url { HarborLink("GitHub 主页", destination: url).buttonStyle(HarborButtonStyle()) }
                     }
                 }
             }
@@ -66,8 +66,8 @@ struct DevelopersPanel: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         if let url = entry.url {
-                            Link("GitHub 主页", destination: url).buttonStyle(HarborButtonStyle())
-                                .accessibilityHint("打开 \(entry.name) 的 GitHub 个人主页")
+                            HarborLink("GitHub 主页", destination: url).buttonStyle(HarborButtonStyle())
+                                .harborAXHint("打开 \(entry.name) 的 GitHub 个人主页")
                         }
                     }
                 }

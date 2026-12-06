@@ -26,15 +26,17 @@ struct HarborModalHost:View {
 struct ModalFluidBackdrop:View {
     let color:Color
     let dark:Bool
-    @Environment(\.scenePhase) private var phase
-    @Environment(\.harborReduceMotion) private var reduceMotion
-    var body:some View{ZStack{Color.black.opacity(dark ? 0.20:0.08);FluidField(dark:dark,color:color,active:phase == .active && !reduceMotion).opacity(dark ? 0.19:0.15).blur(radius:35)}.allowsHitTesting(false).accessibilityHidden(true)}
+    var body: some View {
+        Color.black.opacity(dark ? 0.28 : 0.12)
+            .overlay(color.opacity(0.04))
+            .accessibility(hidden: true)
+    }
 }
 
 struct OfflineAccountPanel:View {
     @ObservedObject var model:LauncherModel
     @State private var name=""
-    var body:some View{VStack(alignment:.leading,spacing:24){HStack{Text("离线账号").font(.system(size:26,weight:.semibold));Spacer();Button{model.modal=nil}label:{HarborSymbol(systemName:"xmark")}.buttonStyle(HarborButtonStyle())};TextField("用户名",text:$name).textFieldStyle(.roundedBorder).onSubmit{add()};HStack{Spacer();Button("添加"){add()}.buttonStyle(HarborButtonStyle(prominent:true)).disabled(name.isEmpty)}}.padding(30)}
+    var body:some View{VStack(alignment:.leading,spacing:24){HStack{Text("离线账号").font(.system(size:26,weight:.semibold));Spacer();Button{model.modal=nil}label:{HarborSymbol(systemName:"xmark")}.buttonStyle(HarborButtonStyle())};TextField("用户名",text:$name,onCommit:add).textFieldStyle(.roundedBorder);HStack{Spacer();Button("添加"){add()}.buttonStyle(HarborButtonStyle(prominent:true)).disabled(name.isEmpty)}}.padding(30)}
     private func add(){model.addOffline(name);if model.errorMessage==nil{model.modal=nil;HarborAudio.shared.play(.success)}}
 }
 

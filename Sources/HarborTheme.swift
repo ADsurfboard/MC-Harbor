@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 enum HarborPalette {
@@ -58,13 +59,12 @@ struct HarborTheme {
 
 extension Color {
     init(hex: UInt32, alpha: Double = 1) {
-        self.init(
-            .sRGB,
-            red: Double((hex >> 16) & 0xFF) / 255,
+        self.init(harborRGB: NSColor(
+            srgbRed: Double((hex >> 16) & 0xFF) / 255,
             green: Double((hex >> 8) & 0xFF) / 255,
             blue: Double(hex & 0xFF) / 255,
-            opacity: alpha
-        )
+            alpha: alpha
+        ))
     }
 }
 
@@ -86,16 +86,12 @@ struct HarborMaterial<S:Shape>:View {
     @Environment(\.harborThemeRuntime) private var customization
     @Environment(\.harborPerformanceMode) private var performance
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    var body:some View{let policy=HarborSurfacePolicy(clarity:clarity,frosted:frosted);let light=appearance.isLight;let base=light ? Color(hex:0xF0F3F1):HarborPalette.nightRaised
-        ZStack{
-            if reduceTransparency{shape.fill(appearance == .theme ? accent.paleThemeColor:base)}else{
-                if policy.diffusion>0.001{FrostedSurface(blur:36,radius:0,dark:!light).clipShape(shape).opacity(policy.diffusion)}
-                if policy.liquid>0.001{shape.fill(base.opacity(0.035)).opacity(policy.liquid)}
-                // A constant neutral veil avoids changing hue as clarity moves.
-                shape.fill((appearance == .theme ? accent:base).opacity(frosted ? (light ? 0.12:0.10):(appearance == .theme ? 0.10:0.015)))
-                if let surface=customization.surface{shape.fill(surface.opacity(customization.settings.surfaceStrength))}
-            }
-        }.allowsHitTesting(false).accessibilityHidden(true)
+    var body: some View {
+        let policy = HarborSurfacePolicy(clarity: clarity, frosted: frosted)
+        let base = appearance.isLight ? Color(hex: 0xFAFCFB) : Color(hex: 0x202B25)
+        let pigment = customization.surface ?? (appearance == .theme ? accent.paleThemeColor : base)
+        return shape.fill(pigment.opacity(reduceTransparency ? 1 : 0.95 - policy.liquid * 0.14))
+            .allowsHitTesting(false).accessibility(hidden: true)
     }
 }
 struct HarborGlassModifier:ViewModifier {
@@ -105,9 +101,25 @@ struct HarborGlassModifier:ViewModifier {
     @Environment(\.harborThemeRuntime) private var customization
     @Environment(\.harborPerformanceMode) private var performance
     func body(content:Content)->some View{let shape=RoundedRectangle(cornerRadius:radius,style:.continuous);let theme=HarborTheme(appearance:appearance)
-        content.background{HarborMaterial(shape:shape,appearance:appearance,interactive:interactive)}
+        content.harborBackground {HarborMaterial(shape:shape,appearance:appearance,interactive:interactive)}
             .overlay(shape.stroke(customization.border ?? theme.border,lineWidth:0.7).allowsHitTesting(false))
-            .shadow(color:theme.shadow,radius:20,y:10)
+            .shadow(color:theme.shadow,radius:5,y:2)
+    }
+}
+
+struct HarborSidebarMaterial: NSViewRepresentable {
+    let light: Bool
+
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .sidebar
+        view.blendingMode = .withinWindow
+        view.state = .followsWindowActiveState
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {
+        view.appearance = NSAppearance(named: light ? .aqua : .darkAqua)
     }
 }
 
@@ -143,11 +155,11 @@ struct HarborActionButtonStyle: ButtonStyle {
         let theme = HarborTheme(appearance: appearance,style:customization)
         configuration.label
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(prominent ? customization.buttonInk : theme.primaryText)
+            .foregroundColor(prominent ? customization.buttonInk : theme.primaryText)
             .environment(\.harborIconInk,prominent ? customization.buttonInk:nil)
             .padding(.horizontal, 16)
             .padding(.vertical, 9)
-            .background {
+            .harborBackground {
                 if prominent {
                     Capsule()
                         .fill(
@@ -162,7 +174,7 @@ struct HarborActionButtonStyle: ButtonStyle {
                         .fill(theme.sidebarTint)
                 }
             }
-            .overlay {
+            .harborOverlay {
                 Capsule()
                     .stroke(
                         prominent
@@ -171,7 +183,7 @@ struct HarborActionButtonStyle: ButtonStyle {
                         lineWidth: 0.7
                     )
             }
-            .contentShape(.interaction,Capsule())
+            .contentShape(Capsule())
 
             .scaleEffect(
                 configuration.isPressed && !performance
@@ -204,7 +216,7 @@ struct HarborPressButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .contentShape(.interaction,RoundedRectangle(cornerRadius:16))
+            .contentShape(RoundedRectangle(cornerRadius:16))
 
             .scaleEffect(
                 configuration.isPressed && !performance

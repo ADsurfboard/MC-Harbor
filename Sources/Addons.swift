@@ -83,7 +83,7 @@ enum AddonService {
     static func verify(_ url:URL,file:AddonFile)throws->Bool{
         guard let value=try? url.resourceValues(forKeys:[.fileSizeKey]),Int64(value.fileSize ?? -1)==file.size else{return false}
         let handle=try FileHandle(forReadingFrom:url);defer{try? handle.close()};var sha512=SHA512();var sha1=Insecure.SHA1();var md5=Insecure.MD5()
-        while let data=try handle.read(upToCount:512*1024),!data.isEmpty{sha512.update(data:data);sha1.update(data:data);md5.update(data:data)}
+        while let data=try handle.harborRead(upToCount:512*1024),!data.isEmpty{sha512.update(data:data);sha1.update(data:data);md5.update(data:data)}
         if let expected=file.hashes["sha512"]{return sha512.finalize().map{String(format:"%02x",$0)}.joined()==expected.lowercased()}
         if let expected=file.hashes["sha1"]{return sha1.finalize().map{String(format:"%02x",$0)}.joined()==expected.lowercased()}
         if let expected=file.hashes["md5"]{return md5.finalize().map{String(format:"%02x",$0)}.joined()==expected.lowercased()}
@@ -91,9 +91,9 @@ enum AddonService {
     }
     private static func modIndex(_ run:URL,game:GameInstance)async throws->[[String:Any]]{
         let root=URL(fileURLWithPath:game.directory).deletingLastPathComponent().deletingLastPathComponent()
-        return try await withCheckedThrowingContinuation{continuation in
-            do{_ = try JavaBridge.start(input:["command":"mods","root":root.path,"id":game.id,"runDirectory":run.path],event:{_ in},completion:{result in switch result{case .success(let data):continuation.resume(returning:data["mods"] as? [[String:Any]] ?? []);case .failure(let error):continuation.resume(throwing:error)}})}catch{continuation.resume(throwing:error)}
-        }
+        let result = try await BackendQuery.run(["command": "mods", "root": root.path,
+                                                 "id": game.id, "runDirectory": run.path])
+        return result["mods"] as? [[String: Any]] ?? []
     }
     /// All files are checked before the instance is changed. Replaced versions stay in .harbor/previous.
     static func install(_ plan:[AddonPlanItem],game:GameInstance,kind:ContentKind,source:String="auto",beforeCommit:@escaping @Sendable()async throws->Void={},willCommit:@escaping @Sendable()async throws->Void={},progress:@escaping @Sendable(Double,String)async->Void)async throws{
@@ -210,27 +210,27 @@ struct AddonBrowser:View {
             HStack(spacing:0){
                 VStack(spacing:8){
                     if canRecommend && showingRecommendations && remarkListFilter.isEmpty{
-                        if recommending{HarborActivityIndicator().controlSize(.small)}
-                        ScrollView{LazyVStack(spacing:7){ForEach(recommendations){item in projectButton(item.project,suggestion:item.suggestion)};if !recommending && recommendations.isEmpty{Text("此版本暂未找到适配推荐，可搜索全部模组。").font(.system(size:12)).harborSecondaryText().padding()}}}.harborHideScrollIndicators().clipped()
+                        if recommending{HarborActivityIndicator().harborControlSize(.small)}
+                        ScrollView{HarborRows(spacing:7){ForEach(recommendations){item in projectButton(item.project,suggestion:item.suggestion)};if !recommending && recommendations.isEmpty{Text("此版本暂未找到适配推荐，可搜索全部模组。").font(.system(size:12)).harborSecondaryText().padding()}}}.harborHideScrollIndicators().clipped()
                     }else{
-                        if loading{HarborActivityIndicator().controlSize(.small)}
-                        ScrollView{LazyVStack(spacing:5){
+                        if loading{HarborActivityIndicator().harborControlSize(.small)}
+                        ScrollView{HarborRows(spacing:5){
                             if kind == .mods && !localRemarks.isEmpty{Text("我的备注").font(.system(size:11,weight:.semibold)).frame(maxWidth:.infinity,alignment:.leading);ForEach(localRemarks){remark in remarkButton(remark)};Divider()}
                             if remarkListFilter.isEmpty{ForEach(result?.hits ?? []){project in projectButton(project)}}else if localRemarks.isEmpty{Text("此列表暂无匹配备注。选择模组后可保存到这里。").font(.system(size:11)).harborSecondaryText().padding()}
                         }}.harborHideScrollIndicators().clipped()
-                        if let result,remarkListFilter.isEmpty{HStack{Text("平台 \(result.totalHits) 个结果");Spacer();Button{page=max(0,page-1);search()}label:{HarborSymbol(systemName:"chevron.left").frame(width:28,height:28)}.disabled(page==0);Text("\(page+1)");Button{page+=1;search()}label:{HarborSymbol(systemName:"chevron.right").frame(width:28,height:28)}.disabled((page+1)*30>=result.totalHits)}.buttonStyle(HarborBareButtonStyle()).font(.system(size:10)).foregroundStyle(.secondary)}
+                        if let result,remarkListFilter.isEmpty{HStack{Text("平台 \(result.totalHits) 个结果");Spacer();Button{page=max(0,page-1);search()}label:{HarborSymbol(systemName:"chevron.left").frame(width:28,height:28)}.disabled(page==0);Text("\(page+1)");Button{page+=1;search()}label:{HarborSymbol(systemName:"chevron.right").frame(width:28,height:28)}.disabled((page+1)*30>=result.totalHits)}.buttonStyle(HarborBareButtonStyle()).font(.system(size:10)).foregroundColor(.secondary)}
                     }
                 }.padding(12).frame(minWidth:310,maxWidth:400)
                 Rectangle().fill(Color.primary.opacity(0.10)).frame(width: 1)
                 detail.frame(maxWidth:.infinity,maxHeight:.infinity)
             }.frame(maxHeight:.infinity)
         }
-        .task{if kind == .worlds{source = .curseforge};if kind == .mods{model.loadMods(game)};search()}
-        .task(id:canRecommend ? game.id+game.version+game.loader:""){if canRecommend{recommending=true;defer{recommending=false};do{recommendations=try await ModDiscovery.recommendations(game:game)}catch{if !Task.isCancelled{failure=error.localizedDescription}}}}
+        .harborTask{if kind == .worlds{source = .curseforge};if kind == .mods{model.loadMods(game)};search()}
+        .harborTask(id:canRecommend ? game.id+game.version+game.loader:""){if canRecommend{recommending=true;defer{recommending=false};do{recommendations=try await ModDiscovery.recommendations(game:game)}catch{if !Task.isCancelled{failure=error.localizedDescription}}}}
         .harborOnChange(of:section){_,_ in page=0;showingRecommendations=false;search()}
         .harborOnChange(of:source){_,_ in page=0;result=nil;selected=pendingRemark?.project;pendingRemark=nil;search()}
         .harborOnChange(of:remarkListFilter){_,value in if !value.isEmpty{showingRecommendations=false};search()}
-        .task(id:source.rawValue+":"+(selected?.id ?? "")){await loadVersions()}.task(id:versionID){await prepare()}
+        .harborTask(id:source.rawValue+":"+(selected?.id ?? "")){await loadVersions()}.harborTask(id:versionID){await prepare()}
         .onReceive(model.contentChanged){_ in if kind == .mods{model.loadMods(game,force:true)}}
         .onDisappear{searchTask?.cancel()}
     }
@@ -241,50 +241,50 @@ struct AddonBrowser:View {
                 if canRecommend{Picker("浏览方式",selection:$showingRecommendations){Text("精选推荐").tag(true);Text("搜索全部").tag(false)}.pickerStyle(.segmented).labelsHidden().frame(width:160)}
                 if kind == .mods{Picker("分区",selection:$section){ForEach(ModSection.allCases){Text($0.title).tag($0)}}.labelsHidden().frame(width:100)}
                 Spacer(minLength:0)
-                Toggle("简介汉化",isOn:$model.preferences.translateModDescriptions).toggleStyle(.switch).controlSize(.mini).font(.system(size:11)).fixedSize().help("开启后只显示完成的中文简介；等待时加载中，失败可重试。")
+                Toggle("简介汉化",isOn:$model.preferences.translateModDescriptions).toggleStyle(CheckboxToggleStyle()).harborControlSize(.mini).font(.system(size:11)).fixedSize().harborHelp("开启后只显示完成的中文简介；等待时加载中，失败可重试。")
             }
             HStack(spacing:12){
-                SearchBox(prompt:remarkListFilter.isEmpty ? "中英文名称、关键词或备注":"搜索此列表的备注或模组",query:$query).onSubmit{showingRecommendations=false;search()}.harborOnChange(of:query){_,_ in if !query.isEmpty{showingRecommendations=false};search(debounce:true)}.help(queryUsed != query && !queryUsed.isEmpty ? "平台搜索词："+queryUsed:"中英文名称与自定义备注均可搜索")
+                SearchBox(prompt:remarkListFilter.isEmpty ? "中英文名称、关键词或备注":"搜索此列表的备注或模组",query:$query,onCommit:{showingRecommendations=false;search()}).harborOnChange(of:query){_,_ in if !query.isEmpty{showingRecommendations=false};search(debounce:true)}.harborHelp(queryUsed != query && !queryUsed.isEmpty ? "平台搜索词："+queryUsed:"中英文名称与自定义备注均可搜索")
                 if kind == .mods{remarkLists.frame(width:240)}
             }
         }.padding(.horizontal,16).padding(.vertical,12)
     }
     private var remarkLists:some View{
-        VStack(spacing:8){HStack{Picker("备注列表",selection:$remarkListFilter){Text("全部列表").tag("");ForEach(remarks.lists){Text($0.name).tag($0.id)}}.labelsHidden();Button{creatingList.toggle()}label:{HarborSymbol(systemName:"plus").frame(width:25,height:25)}.buttonStyle(HarborBareButtonStyle()).help("新建备注列表")}
+        VStack(spacing:8){HStack{Picker("备注列表",selection:$remarkListFilter){Text("全部列表").tag("");ForEach(remarks.lists){Text($0.name).tag($0.id)}}.labelsHidden();Button{creatingList.toggle()}label:{HarborSymbol(systemName:"plus").frame(width:25,height:25)}.buttonStyle(HarborBareButtonStyle()).harborHelp("新建备注列表")}
             if creatingList{HStack{TextField("新列表名称",text:$newListName).textFieldStyle(.roundedBorder);Button("创建"){do{let id=try remarks.createList(newListName);remarkListFilter=id;remarkListID=id;newListName="";creatingList=false}catch{failure=error.localizedDescription}}.buttonStyle(HarborButtonStyle())}}
         }
     }
     private func remarkButton(_ remark:ModRemark)->some View{
-        Button{remarkName=remark.name;remarkListID=remark.listID;if source != remark.source{pendingRemark=remark;source=remark.source}else{selected=remark.project}}label:{HStack(spacing:10){AddonIcon(url:remark.project.iconUrl).frame(width:34,height:34);VStack(alignment:.leading,spacing:4){Text(remark.name).font(.system(size:13,weight:.semibold));Text(remark.project.title+" · "+remarks.listName(remark.listID)+" · "+remark.source.title).font(.system(size:10)).harborSecondaryText().lineLimit(2)};Spacer()}.padding(12).frame(maxWidth:.infinity,alignment:.leading).background(Color.primary.opacity(0.035),in:RoundedRectangle(cornerRadius:14)).contentShape(RoundedRectangle(cornerRadius:14))}.buttonStyle(HarborBareButtonStyle())
+        Button{remarkName=remark.name;remarkListID=remark.listID;if source != remark.source{pendingRemark=remark;source=remark.source}else{selected=remark.project}}label:{HStack(spacing:10){AddonIcon(url:remark.project.iconUrl).frame(width:34,height:34);VStack(alignment:.leading,spacing:4){Text(remark.name).font(.system(size:13,weight:.semibold));Text(remark.project.title+" · "+remarks.listName(remark.listID)+" · "+remark.source.title).font(.system(size:10)).harborSecondaryText().lineLimit(2)};Spacer()}.padding(12).frame(maxWidth:.infinity,alignment:.leading).harborFill(Color.primary.opacity(0.035),in:RoundedRectangle(cornerRadius:14)).contentShape(RoundedRectangle(cornerRadius:14))}.buttonStyle(HarborBareButtonStyle())
     }
     private func remarkEditor(_ project:AddonProject)->some View{
-        VStack(alignment:.leading,spacing:9){Text("我的备注").font(.system(size:12,weight:.semibold));TextField("输入以后想用来搜索的备注名",text:$remarkName).textFieldStyle(.roundedBorder);HStack{Picker("保存到",selection:$remarkListID){ForEach(remarks.lists){Text($0.name).tag($0.id)}};Button("保存"){do{try remarks.save(project:project,source:source,name:remarkName,listID:remarkListID);model.toast("备注已保存，可用备注名搜索")}catch{failure=error.localizedDescription}}.buttonStyle(HarborButtonStyle());if remarks.entry(project.id,source:source,listID:remarkListID) != nil{Button("移除备注"){do{try remarks.remove(project.id,source:source,listID:remarkListID);remarkName=""}catch{failure=error.localizedDescription}}.buttonStyle(HarborBareButtonStyle())}}}.padding(14).background(Color.primary.opacity(0.035),in:RoundedRectangle(cornerRadius:14))
+        VStack(alignment:.leading,spacing:9){Text("我的备注").font(.system(size:12,weight:.semibold));TextField("输入以后想用来搜索的备注名",text:$remarkName).textFieldStyle(.roundedBorder);HStack{Picker("保存到",selection:$remarkListID){ForEach(remarks.lists){Text($0.name).tag($0.id)}};Button("保存"){do{try remarks.save(project:project,source:source,name:remarkName,listID:remarkListID);model.toast("备注已保存，可用备注名搜索")}catch{failure=error.localizedDescription}}.buttonStyle(HarborButtonStyle());if remarks.entry(project.id,source:source,listID:remarkListID) != nil{Button("移除备注"){do{try remarks.remove(project.id,source:source,listID:remarkListID);remarkName=""}catch{failure=error.localizedDescription}}.buttonStyle(HarborBareButtonStyle())}}}.padding(14).harborFill(Color.primary.opacity(0.035),in:RoundedRectangle(cornerRadius:14))
     }
     private func projectButton(_ project:AddonProject,suggestion:ModSuggestion?=nil)->some View{
         Button{selected=project;HarborAudio.shared.play(.navigate)}label:{
             HStack(alignment:.top,spacing:12){AddonIcon(url:project.iconUrl).frame(width:43,height:43);VStack(alignment:.leading,spacing:5){
-                HStack{ModProjectName(project:project,enabled:kind == .mods,preferred:suggestion?.chinese).font(.system(size:13,weight:.medium)).lineLimit(1);if let suggestion,ModDiscovery.installed(suggestion,mods:installedMods){Text("已安装").font(.system(size:9)).foregroundStyle(model.accentTextColor)}}
+                HStack{ModProjectName(project:project,enabled:kind == .mods,preferred:suggestion?.chinese).font(.system(size:13,weight:.medium)).lineLimit(1);if let suggestion,ModDiscovery.installed(suggestion,mods:installedMods){Text("已安装").font(.system(size:9)).foregroundColor(model.accentTextColor)}}
                 Text(suggestion == nil ? project.author:project.title).font(.system(size:10)).harborSecondaryText().lineLimit(1)
                 if let suggestion{Text(suggestion.reason).font(.system(size:11)).harborSecondaryText().lineLimit(2)}else{ModSummaryText(text:project.description,enabled:model.preferences.translateModDescriptions,compact:true,projectID:project.id,source:source)}
             }.frame(maxWidth: .infinity, alignment: .leading)}
                 .padding(12).frame(maxWidth:.infinity,alignment:.leading)
-                .background(model.controlTint.opacity(selected?.id==project.id ? 0.11:0.025),in:RoundedRectangle(cornerRadius:16))
+                .harborFill(model.controlTint.opacity(selected?.id==project.id ? 0.11:0.025),in:RoundedRectangle(cornerRadius:16))
                 .clipShape(RoundedRectangle(cornerRadius:16)).contentShape(RoundedRectangle(cornerRadius:16))
         }.buttonStyle(HarborBareButtonStyle())
     }
     @ViewBuilder private var detail:some View{
         if let project=selected{ScrollView{VStack(alignment:.leading,spacing:20){
             HStack(spacing:16){AddonIcon(url:project.iconUrl).frame(width:56,height:56);ModProjectName(project:project,enabled:kind == .mods).font(.system(size:26,weight:.semibold));Spacer(minLength:0)}
-            if kind == .mods{HStack{Button("备注…"){editingRemark=true}.buttonStyle(HarborButtonStyle()).popover(isPresented:$editingRemark){remarkEditor(project).frame(width:360).padding(12)};Menu("收藏到模组夹"){ForEach(ModCollectionStore.shared.folders){folder in Button(folder.name){do{try ModCollectionStore.shared.add(project,source:source,to:folder.id,version:selectedVersion);model.toast("已收藏")}catch{failure=error.localizedDescription}}};Button("新建模组夹…"){do{if let id=try ModCollectionStore.shared.promptCreate(){try ModCollectionStore.shared.add(project,source:source,to:id,version:selectedVersion)}}catch{failure=error.localizedDescription}}}.buttonStyle(HarborButtonStyle())}}
-            if let suggestion=selectedSuggestion{Text(suggestion.chinese+" · "+suggestion.reason).font(.system(size:13)).foregroundStyle(model.accentTextColor)}
+            if kind == .mods{HStack{Button("备注…"){editingRemark=true}.buttonStyle(HarborButtonStyle()).popover(isPresented:$editingRemark){remarkEditor(project).frame(width:360).padding(12)};HarborMenu("收藏到模组夹"){ForEach(ModCollectionStore.shared.folders){folder in Button(folder.name){do{try ModCollectionStore.shared.add(project,source:source,to:folder.id,version:selectedVersion);model.toast("已收藏")}catch{failure=error.localizedDescription}}};Button("新建模组夹…"){do{if let id=try ModCollectionStore.shared.promptCreate(){try ModCollectionStore.shared.add(project,source:source,to:id,version:selectedVersion)}}catch{failure=error.localizedDescription}}}.buttonStyle(HarborButtonStyle())}}
+            if let suggestion=selectedSuggestion{Text(suggestion.chinese+" · "+suggestion.reason).font(.system(size:13)).foregroundColor(model.accentTextColor)}
             ModSummaryText(text:project.description,enabled:model.preferences.translateModDescriptions,compact:false,projectID:project.id,source:source)
-            HStack{Text(project.author);Spacer();Text(project.downloads,format:.number.notation(.compactName));HarborSymbol(systemName:"arrow.down")}.font(.system(size:11)).foregroundStyle(.secondary)
-            if preparing{HarborActivityIndicator().controlSize(.small)}
+            HStack{Text(project.author);Spacer();Text(NumberFormatter.localizedString(from: NSNumber(value: project.downloads), number: .decimal));HarborSymbol(systemName:"arrow.down")}.font(.system(size:11)).foregroundColor(.secondary)
+            if preparing{HarborActivityIndicator().harborControlSize(.small)}
             if !versions.isEmpty{Picker("版本",selection:$versionID){ForEach(versions){Text($0.versionNumber).tag($0.id)}}}
-            if !plan.isEmpty{Divider().opacity(0.35);ForEach(plan){item in HStack(alignment:.top){Image(systemName:item.version.id==versionID ? "shippingbox":"link").foregroundStyle(model.accentTextColor);VStack(alignment:.leading,spacing:4){Text(item.version.name).font(.system(size:12));Text(item.file.filename).font(.system(size:9,design:.monospaced)).harborSecondaryText().lineLimit(2)};Spacer();Text(ByteCountFormatter.string(fromByteCount:item.file.size,countStyle:.file)).font(.system(size:10)).harborSecondaryText()}};Button{model.installAddon(plan,game:game,kind:kind,title:project.title);if !embedded{model.modal=nil}}label:{Label("安装到 "+model.displayName(game),systemImage:"arrow.down.circle.fill").frame(maxWidth:.infinity)}.buttonStyle(HarborButtonStyle(prominent:true)).disabled(preparing)}
+            if !plan.isEmpty{Divider().opacity(0.35);ForEach(plan){item in HStack(alignment:.top){HarborSymbol(systemName:item.version.id==versionID ? "shippingbox":"link").foregroundColor(model.accentTextColor);VStack(alignment:.leading,spacing:4){Text(item.version.name).font(.system(size:12));Text(item.file.filename).font(.system(size:9,design:.monospaced)).harborSecondaryText().lineLimit(2)};Spacer();Text(ByteCountFormatter.string(fromByteCount:item.file.size,countStyle:.file)).font(.system(size:10)).harborSecondaryText()}};Button{model.installAddon(plan,game:game,kind:kind,title:project.title);if !embedded{model.modal=nil}}label:{HarborLabel("安装到 "+model.displayName(game),systemImage:"arrow.down.circle.fill").frame(maxWidth:.infinity)}.buttonStyle(HarborButtonStyle(prominent:true)).disabled(preparing)}
             if !failure.isEmpty{Text(failure).font(.system(size:12)).harborSecondaryText()}
             Button("查看项目页面"){if let url=URL(string:project.pageUrl ?? "https://modrinth.com/"+kind.projectType+"/"+project.id){NSWorkspace.shared.open(url)}}.buttonStyle(HarborBareButtonStyle()).font(.system(size:11))
-        }.padding(28)}}else{VStack(spacing:14){Image(systemName:kind.symbol).font(.system(size:42,weight:.ultraLight)).foregroundStyle(model.themeColor.opacity(0.65));Text(failure.isEmpty ? (game.loader=="Minecraft" && kind == .mods ? "此实例尚未安装模组加载器":"选择"+kind.title+"，查看用途与安装依赖"):failure).font(.system(size:15)).harborSecondaryText()}}
+        }.padding(28)}}else{VStack(spacing:14){HarborSymbol(systemName:kind.symbol).font(.system(size:42,weight:.ultraLight)).foregroundColor(model.themeColor.opacity(0.65));Text(failure.isEmpty ? (game.loader=="Minecraft" && kind == .mods ? "此实例尚未安装模组加载器":"选择"+kind.title+"，查看用途与安装依赖"):failure).font(.system(size:15)).harborSecondaryText()}}
     }
     private func search(debounce:Bool=false){
         searchTask?.cancel();if debounce{page=0};if !remarkListFilter.isEmpty{loading=false;result=nil;return};let value=query;let chosenSource=source;let currentPage=page;let currentSection=section
@@ -301,14 +301,14 @@ struct ModProjectName:View {
     let project:AddonProject
     var enabled=true
     var preferred:String?=nil
-    @AppStorage("harbor.translationProvider") private var provider="bilibili"
+    @HarborStored("harbor.translationProvider") private var provider="bilibili"
     @State private var chinese:String?
     @State private var completedKey=""
     private var key:String{project.id+"/"+project.title+"/"+provider}
     var body:some View {
         Text(preferred ?? (completedKey==key ? chinese:nil) ?? project.title)
-            .help(project.title)
-            .task(id:key+String(enabled)){
+            .harborHelp(project.title)
+            .harborTask(id:key+String(enabled)){
                 guard enabled else{return}
                 let requestKey=key
                 let value=await ModNameIndex.projectName(project,provider:provider)
@@ -330,7 +330,7 @@ struct ModSummaryText:View {
     let text:String;let enabled:Bool;let compact:Bool
     var projectID:String?=nil
     var source:AddonSource = .modrinth
-    @AppStorage("harbor.translationProvider") private var provider="bilibili"
+    @HarborStored("harbor.translationProvider") private var provider="bilibili"
     @State private var translated:String?
     @State private var original=false
     @State private var failed=false
@@ -343,13 +343,13 @@ struct ModSummaryText:View {
         VStack(alignment:.leading,spacing:6){
             switch presentation {
             case .original(let value),.translated(let value):Text(value).font(.system(size:compact ? 11:12)).harborSecondaryText().lineLimit(compact ? 2:nil)
-            case .loading:HStack(spacing:6){HarborActivityIndicator().controlSize(.mini);Text("加载中…").font(.system(size:compact ? 11:12)).harborSecondaryText()}.frame(minHeight:compact ? 28:38,alignment:.leading).accessibilityLabel("中文简介加载中")
+            case .loading:HStack(spacing:6){HarborActivityIndicator().harborControlSize(.mini);Text("加载中…").font(.system(size:compact ? 11:12)).harborSecondaryText()}.frame(minHeight:compact ? 28:38,alignment:.leading).harborAXLabel("中文简介加载中")
             case .failed:Button("简介汉化未完成 · 点击重试"){retry+=1}.font(.system(size:11)).buttonStyle(HarborBareButtonStyle())
             }
             if !compact && needsTranslation,completedKey==key,translated != nil{
-                HStack{Button(original ? "查看中文译文":"查看原文"){original.toggle()}.buttonStyle(HarborBareButtonStyle());Text("在线机器翻译").foregroundStyle(.tertiary)}.font(.system(size:10))
+                HStack{Button(original ? "查看中文译文":"查看原文"){original.toggle()}.buttonStyle(HarborBareButtonStyle());Text("在线机器翻译").foregroundColor(Color.secondary.opacity(0.81))}.font(.system(size:10))
             }
-        }.task(id:key){
+        }.harborTask(id:key){
             let requestKey=key,selectedProvider=provider
             translated=nil;original=false;failed=false
             guard needsTranslation else{return}
@@ -365,8 +365,20 @@ struct ModSummaryText:View {
     }
 }
 private struct AddonIcon:View {
-    let url:String?
-    var body:some View{AsyncImage(url:ResourceMirror.artworkURL(url ?? "")){image in image.resizable().scaledToFit()}placeholder:{RoundedRectangle(cornerRadius:12).fill(Color.primary.opacity(0.045)).overlay(Image(systemName:"shippingbox").foregroundStyle(.secondary))}.clipShape(RoundedRectangle(cornerRadius:12))}
+    let url: String?
+    @State private var image: NSImage?
+    var body: some View {
+        Group {
+            if let image { Image(nsImage: image).resizable().scaledToFit() }
+            else { HarborSymbol(systemName: "shippingbox").foregroundColor(.secondary) }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .harborTask(id: url) {
+            image = nil
+            guard let url, let artwork = await CollectionArtworkLoader.shared.visual(url), !Task.isCancelled else { return }
+            image = NSImage(cgImage: artwork.bitmap.image, size: .zero)
+        }
+    }
 }
 
 private actor ResourceCommitGate {

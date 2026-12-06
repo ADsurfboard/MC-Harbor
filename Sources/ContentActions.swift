@@ -1,11 +1,10 @@
 import AppKit
 import SwiftUI
-import UniformTypeIdentifiers
 
 @MainActor extension LauncherModel {
     func importContent(_ game:GameInstance,kind:ContentKind){
         let panel=NSOpenPanel();panel.allowsMultipleSelection=true;panel.canChooseDirectories=kind != .mods
-        panel.allowedContentTypes=kind == .mods ? [UTType(filenameExtension:"jar") ?? .data]:[.zip,.folder]
+        panel.allowedFileTypes=kind == .mods ? ["jar"]:["zip","public.folder"]
         panel.prompt="导入"+kind.title
         if panel.runModal() == .OK{copyContent(panel.urls,game:game,kind:kind)}
     }
@@ -42,7 +41,7 @@ import UniformTypeIdentifiers
     }
     func contentDidChange(_ game:GameInstance){modMetadata.removeValue(forKey:game.id);contentChanged.send();loadMods(game,force:true);loadResourceIndex(game,force:true)}
     func exportPack(_ game:GameInstance){
-        let panel=NSSavePanel();panel.allowedContentTypes=[.zip];panel.nameFieldStringValue=displayName(game)+".zip";panel.prompt="导出整合包"
+        let panel=NSSavePanel();panel.allowedFileTypes=["zip"];panel.nameFieldStringValue=displayName(game)+".zip";panel.prompt="导出整合包"
         let groups=[("mods","模组 Mod 文件夹",true),("config","模组配置 config / defaultconfigs",true),("options","游戏设置",true),("servers","服务器列表（可能含私人地址）",false),("resourcepacks","资源包",true),("shaderpacks","光影包",true),("scripts","KubeJS / 脚本 / 指南",true),("saves","存档（可能含个人游戏数据）",false)]
         let checks=groups.map{item->NSButton in let b=NSButton(checkboxWithTitle:item.1,target:nil,action:nil);b.state=item.2 ? .on:.off;return b}
         let accessory=NSStackView(views:checks);accessory.orientation = .vertical;accessory.alignment = .leading;accessory.spacing=8;accessory.frame=NSRect(x:0,y:0,width:370,height:238);panel.accessoryView=accessory

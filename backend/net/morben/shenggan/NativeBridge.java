@@ -144,11 +144,25 @@ public final class NativeBridge {
     }
     private static void persistIsolation(String id)throws IOException{Path config=repository.getVersionRoot(id).resolve(".hmcl/config/instance-game-settings.json");Files.createDirectories(config.getParent());if(!Files.exists(config)){Files.writeString(config,"{\"$schema\":\"https://schemas.glavo.site/hmcl/instance-game-settings/1.0.0\",\"overrideProperties\":[\"runningDirectory\"]}");}}
     private static Map<String,Object> repair()throws Exception{String id=validName(text("id",""));stage("校验文件");perform(dependency.checkGameCompletionAsync(repository.getVersion(id),true));return Map.of("id",id);}
-    private static JavaRuntime readJava(Path binary)throws IOException{Path release=binary.getParent().getParent().resolve("release");JavaInfo info;try(BufferedReader reader=Files.newBufferedReader(release)){info=JavaInfo.fromReleaseFile(reader);}catch(IOException|RuntimeException e){info=JavaInfoUtils.fromExecutable(binary);}return JavaRuntime.of(binary,info,false);}
+    private static JavaRuntime readJava(Path binary)throws IOException{
+        binary = binary.toAbsolutePath().normalize();
+        if (!Files.isRegularFile(binary) || !Files.isExecutable(binary)) throw new IOException("Java 路径不可执行：" + binary);
+        Path release = binary.getParent().getParent().resolve("release");
+        JavaInfo info;
+        try (BufferedReader reader = Files.newBufferedReader(release)) {
+            info = JavaInfo.fromReleaseFile(reader);
+        } catch (IOException | RuntimeException e) {
+            info = JavaInfoUtils.fromExecutable(binary);
+        }
+        return JavaRuntime.of(binary, info, false);
+    }
     private static JavaRuntime compatibleJava(GameJavaVersion required)throws Exception{
         if(required==null)required=GameJavaVersion.JAVA_8;
         if(request.has("javaExplicit")&&request.get("javaExplicit").getAsBoolean()){JavaRuntime selected=readJava(Path.of(text("gameJava","")));if(selected.getParsedVersion()<required.majorVersion())throw new IOException("所选 Java 版本过低，此实例需要 Java "+required.majorVersion());return selected;}
-        List<Path> candidates=new ArrayList<>();candidates.add(Path.of(text("gameJava",System.getProperty("java.home")+"/bin/java")));candidates.add(Path.of(System.getProperty("java.home"),"bin/java"));
+        List<Path> candidates = new ArrayList<>();
+        String preferred = text("gameJava", "").strip();
+        if (!preferred.isEmpty()) candidates.add(Path.of(preferred));
+        candidates.add(Path.of(System.getProperty("java.home"), "bin/java"));
         Process finder=new ProcessBuilder("/usr/libexec/java_home","-v",Integer.toString(required.majorVersion())).redirectError(ProcessBuilder.Redirect.DISCARD).start();String home=new String(finder.getInputStream().readAllBytes(),StandardCharsets.UTF_8).strip();if(finder.waitFor()==0&&!home.isBlank())candidates.add(Path.of(home,"bin/java"));
         HMCLJavaRepository originalRuntimes=new HMCLJavaRepository(Path.of(System.getProperty("user.home"),"Library/Application Support/HMCL/java"));Path originalCached=originalRuntimes.getJavaExecutable(Platform.SYSTEM_PLATFORM,required);if(originalCached!=null)candidates.add(0,originalCached);
         HMCLJavaRepository runtimes=new HMCLJavaRepository(data.resolve("java"));Path cached=runtimes.getJavaExecutable(Platform.SYSTEM_PLATFORM,required);if(cached!=null)candidates.add(0,cached);

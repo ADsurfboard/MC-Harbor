@@ -52,32 +52,12 @@ enum FolderFlowField {
         return min(1,max(0,0.5+wave/6))
     }
 }
-struct FolderFlowBackdrop:View {
-    let colors:FolderColorPair
-    var frozenTime:Double?=nil
-    @Environment(\.harborReduceMotion) private var reduceMotion
-    @State private var visible=false
-    @Environment(\.scenePhase) private var scenePhase
-    var body:some View {
-        TimelineView(.animation(minimumInterval:1.0/60,paused:reduceMotion || !visible || scenePhase != .active || frozenTime != nil)){timeline in
-            canvas(time:frozenTime ?? (reduceMotion ? 0:timeline.date.timeIntervalSinceReferenceDate))
-        }.onAppear{visible=true}.onDisappear{visible=false}
-    }
-    private func canvas(time:Double)->some View {
-        Canvas(opaque:false,rendersAsynchronously:true){context,size in
-            context.opacity=0.62
-            context.addFilter(.blur(radius:max(7,min(size.width,size.height)*0.11)))
-            context.drawLayer{layer in
-                layer.fill(Path(CGRect(origin:.zero,size:size).insetBy(dx:-30,dy:-30)),with:.color(colors.first.mixed(with:colors.second,amount:0.5).color))
-                // Four broad source-colour lobes replace 143 tiny cells without reducing frame cadence.
-                for index in 0..<4{
-                    let phase=time*0.24+Double(index)*1.83
-                    let center=CGPoint(x:size.width*CGFloat(0.5+0.52*sin(phase+sin(phase*0.37))),y:size.height*CGFloat(0.5+0.5*cos(phase*0.79+Double(index))))
-                    let radius=max(size.width,size.height)*CGFloat(0.53+0.24*FolderFlowField.sample(x:Double(index)*0.29,y:0.65,time:time))
-                    let color=(index%2==0 ? colors.first:colors.second).color
-                    layer.fill(Path(ellipseIn:CGRect(x:center.x-radius,y:center.y-radius,width:radius*2,height:radius*2)),with:.radialGradient(Gradient(stops:[.init(color:color.opacity(0.95),location:0),.init(color:color.opacity(0.6),location:0.45),.init(color:color.opacity(0),location:1)]),center:center,startRadius:0,endRadius:radius))
-                }
-            }
-        }.allowsHitTesting(false).accessibilityHidden(true)
+struct FolderFlowBackdrop: View {
+    let colors: FolderColorPair
+    var frozenTime: Double? = nil
+    var body: some View {
+        LinearGradient(gradient: Gradient(colors: [colors.first.color.opacity(0.60), colors.second.color.opacity(0.50)]),
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
+            .allowsHitTesting(false)
     }
 }

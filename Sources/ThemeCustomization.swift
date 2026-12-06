@@ -24,23 +24,23 @@ struct HarborThemeRuntime {
     let settings:HarborThemeSettings;let appearance:HarborAppearance;let theme:Color
     var basicInk:Color{appearance.isLight ? HarborPalette.night:HarborPalette.fog}
     var inverse:Color {
-        let rgb=NSColor(theme).usingColorSpace(.sRGB) ?? .systemGreen
+        let rgb=theme.harborNativeColor.usingColorSpace(.sRGB) ?? .systemGreen
         let base:Color
         switch settings.inverseMode {
         case .contrast:base=theme.readableInk
-        case .rgb:base=Color(.sRGB,red:1-rgb.redComponent,green:1-rgb.greenComponent,blue:1-rgb.blueComponent,opacity:1)
-        case .complementary:base=Color(nsColor:NSColor(calibratedHue:(rgb.hueComponent+0.5).truncatingRemainder(dividingBy:1),saturation:rgb.saturationComponent,brightness:rgb.brightnessComponent,alpha:1))
+        case .rgb:base=Color(harborRGB: NSColor(srgbRed: 1-rgb.redComponent, green: 1-rgb.greenComponent, blue: 1-rgb.blueComponent, alpha: 1))
+        case .complementary:base=Color(harborRGB:NSColor(calibratedHue:(rgb.hueComponent+0.5).truncatingRemainder(dividingBy:1),saturation:rgb.saturationComponent,brightness:rgb.brightnessComponent,alpha:1))
         case .custom:base=Color(hexString:settings.inverseHex)
         }
-        let c=NSColor(base).usingColorSpace(.sRGB) ?? .black
-        let saturated=abs(settings.inverseSaturation-1)<0.00001 ? base:Color(nsColor:NSColor(calibratedHue:c.hueComponent,saturation:min(1,max(0,c.saturationComponent*settings.inverseSaturation)),brightness:c.brightnessComponent,alpha:1))
+        let c=base.harborNativeColor.usingColorSpace(.sRGB) ?? .black
+        let saturated=abs(settings.inverseSaturation-1)<0.00001 ? base:Color(harborRGB:NSColor(calibratedHue:c.hueComponent,saturation:min(1,max(0,c.saturationComponent*settings.inverseSaturation)),brightness:c.brightnessComponent,alpha:1))
         return saturated.harborMix(with:settings.inverseBrightness>=0 ? .white:.black,by:abs(settings.inverseBrightness))
     }
     func color(_ area:HarborThemeArea,default fallback:Color,text:Bool=false,on background:Color?=nil)->Color {
         let chosen:Color
         switch settings.role(area){case .system:chosen=fallback;case .theme:chosen=theme;case .inverse:chosen=inverse;case .custom:chosen=Color(hexString:settings.custom[area.rawValue] ?? theme.hexString)}
         guard text && settings.protectContrast else{return chosen}
-        return HarborColorContrast.readable(chosen,on:background ?? Color(nsColor:HarborColorContrast.reference(light:appearance.isLight)))
+        return HarborColorContrast.readable(chosen,on:background ?? Color(harborRGB:HarborColorContrast.reference(light:appearance.isLight)))
     }
     var buttonFill:Color{color(.buttonFill,default:HarborPalette.oxide)}
     var buttonInk:Color{color(.buttonText,default:buttonFill.readableInk,text:true,on:buttonFill)}
@@ -67,7 +67,40 @@ struct HarborSymbol:View {
     private var resizes=false
     init(systemName:String){self.systemName=systemName}
     func resizable()->Self{var value=self;value.resizes=true;return value}
-    var body:some View{Group{if resizes{Image(systemName:systemName).resizable()}else{Image(systemName:systemName)}}.foregroundStyle(onButton ?? style.iconColor)}
+    var body: some View {
+        Group {
+            if #available(macOS 11, *) {
+                if resizes { Image(systemName: systemName).resizable() }
+                else { Image(systemName: systemName) }
+            } else {
+                Text(symbol)
+            }
+        }
+        .foregroundColor(onButton ?? style.iconColor)
+    }
+    private var symbol: String {
+        switch systemName {
+        case "plus", "plus.circle.fill", "folder.badge.plus": return "+"
+        case "minus": return "−"
+        case "xmark", "xmark.circle.fill": return "×"
+        case "arrow.down.circle", "arrow.down.circle.fill", "square.and.arrow.down": return "↓"
+        case "arrow.up.right", "square.and.arrow.up": return "↗"
+        case "chevron.left": return "‹"
+        case "chevron.right": return "›"
+        case "play.fill": return "▸"
+        case "stop.fill": return "■"
+        case "checkmark", "checkmark.circle.fill": return "✓"
+        case "magnifyingglass": return "⌕"
+        case "ellipsis", "ellipsis.circle": return "···"
+        case "arrow.clockwise": return "↻"
+        case "star", "star.fill": return "☆"
+        case "circle": return "○"
+        case "person.crop.circle", "person.fill": return "@"
+        case "slider.horizontal.3": return "≡"
+        case "trash": return "×"
+        default: return "◇"
+        }
+    }
 }
 struct ThemeCustomizationPanel:View {
     @ObservedObject var model:LauncherModel
@@ -78,17 +111,17 @@ struct ThemeCustomizationPanel:View {
             Button{expanded.toggle()}label:{HStack{Text("主题范围与反色").font(.system(size:16,weight:.semibold));Spacer();HarborSymbol(systemName:expanded ? "chevron.up":"chevron.down")}.frame(maxWidth:.infinity).contentShape(Rectangle())}.buttonStyle(HarborBareButtonStyle())
             if expanded{
                 HStack(spacing:12){swatch(model.themeColor,title:"主题色");swatch(model.themeRuntime.inverse,title:"反色");swatch(model.themeRuntime.accentText,title:"强调文字");Spacer();Button("恢复默认范围"){model.preferences.themeCustomization.roles=HarborThemeSettings().roles};Button("全界面跟随主题"){for area in HarborThemeArea.allCases{model.preferences.themeCustomization.roles[area.rawValue] = area == .buttonText ? .inverse:.theme}}}.buttonStyle(HarborButtonStyle())
-                ForEach(HarborThemeArea.allCases){area in HStack{Text(area.title).font(.system(size:12));Spacer();Picker(area.title,selection:Binding(get:{model.preferences.themeCustomization.role(area)},set:{model.preferences.themeCustomization.roles[area.rawValue]=$0})){ForEach(HarborColorRole.allCases){role in Text(role.title).tag(role)}}.labelsHidden().frame(width:130);if model.preferences.themeCustomization.role(area) == .custom{ColorPicker(area.title,selection:Binding(get:{Color(hexString:model.preferences.themeCustomization.custom[area.rawValue] ?? model.preferences.themeHex)},set:{model.preferences.themeCustomization.custom[area.rawValue]=$0.hexString}),supportsOpacity:false).labelsHidden()}}}
+                ForEach(HarborThemeArea.allCases){area in HStack{Text(area.title).font(.system(size:12));Spacer();Picker(area.title,selection:Binding(get:{model.preferences.themeCustomization.role(area)},set:{model.preferences.themeCustomization.roles[area.rawValue]=$0})){ForEach(HarborColorRole.allCases){role in Text(role.title).tag(role)}}.labelsHidden().frame(width:130);if model.preferences.themeCustomization.role(area) == .custom{HarborColorPicker(area.title,selection:Binding(get:{Color(hexString:model.preferences.themeCustomization.custom[area.rawValue] ?? model.preferences.themeHex)},set:{model.preferences.themeCustomization.custom[area.rawValue]=$0.hexString}),supportsOpacity:false).labelsHidden()}}}
                 Divider()
                 Picker("反色生成方式",selection:configuration.inverseMode){ForEach(HarborInverseMode.allCases){mode in Text(mode.title).tag(mode)}}
-                if model.preferences.themeCustomization.inverseMode == .custom{ColorPicker("自定义反色",selection:Binding(get:{Color(hexString:model.preferences.themeCustomization.inverseHex)},set:{model.preferences.themeCustomization.inverseHex=$0.hexString}),supportsOpacity:false)}
-                HStack{Text("反色亮度").frame(width:90,alignment:.leading);Slider(value:configuration.inverseBrightness,in:-0.5...0.5);Text(String(format:"%+.0f",model.preferences.themeCustomization.inverseBrightness*100)).monospacedDigit().frame(width:42)}
-                HStack{Text("反色饱和度").frame(width:90,alignment:.leading);Slider(value:configuration.inverseSaturation,in:0...2);Text(String(format:"%.0f%%",model.preferences.themeCustomization.inverseSaturation*100)).monospacedDigit().frame(width:42)}
+                if model.preferences.themeCustomization.inverseMode == .custom{HarborColorPicker("自定义反色",selection:Binding(get:{Color(hexString:model.preferences.themeCustomization.inverseHex)},set:{model.preferences.themeCustomization.inverseHex=$0.hexString}),supportsOpacity:false)}
+                HStack{Text("反色亮度").frame(width:90,alignment:.leading);Slider(value:configuration.inverseBrightness,in:-0.5...0.5);Text(String(format:"%+.0f",model.preferences.themeCustomization.inverseBrightness*100)).font(.system(size: 12, design: .monospaced)).frame(width:42)}
+                HStack{Text("反色饱和度").frame(width:90,alignment:.leading);Slider(value:configuration.inverseSaturation,in:0...2);Text(String(format:"%.0f%%",model.preferences.themeCustomization.inverseSaturation*100)).font(.system(size: 12, design: .monospaced)).frame(width:42)}
                 HStack{Text("卡片染色强度").frame(width:90,alignment:.leading);Slider(value:configuration.surfaceStrength,in:0...0.7)}
                 HStack{Text("边框强度").frame(width:90,alignment:.leading);Slider(value:configuration.borderStrength,in:0...1)}
                 Toggle("自动保护文字对比度",isOn:configuration.protectContrast)
                 Text("每类元素可独立使用默认色、主题色、反色或自定义色。自动保护会调整文字明暗；关闭后按原色显示。模组原图标与皮肤保持原图。").font(.system(size:11)).harborSecondaryText()
-                HStack{Text("主题按钮预览").padding(12).foregroundStyle(model.themeRuntime.buttonInk).background(model.themeRuntime.buttonFill,in:Capsule());Text("强调文字预览").foregroundStyle(model.themeRuntime.accentText);Spacer()}
+                HStack{Text("主题按钮预览").padding(12).foregroundColor(model.themeRuntime.buttonInk).harborFill(model.themeRuntime.buttonFill,in:Capsule());Text("强调文字预览").foregroundColor(model.themeRuntime.accentText);Spacer()}
             }
         }.padding(24).harborGlass(appearance:model.appearance,radius:24)
     }
@@ -97,6 +130,6 @@ struct ThemeCustomizationPanel:View {
 
 private struct HarborSecondaryTextModifier:ViewModifier {
     @Environment(\.harborThemeRuntime) private var style
-    func body(content:Content)->some View{content.foregroundStyle(style.secondaryText)}
+    func body(content:Content)->some View{content.foregroundColor(style.secondaryText)}
 }
 extension View {func harborSecondaryText()->some View{modifier(HarborSecondaryTextModifier())}}

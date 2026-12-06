@@ -27,7 +27,7 @@ struct NativeDownloadsView:View {
                     }
                 }
             }
-        }.task { if targetID.isEmpty { targetID=model.selected?.id ?? "" } }
+        }.harborTask{ if targetID.isEmpty { targetID=model.selected?.id ?? "" } }
     }
     private var navigation:some View {
         HStack(spacing:5) {
@@ -44,7 +44,7 @@ struct NativeDownloadsView:View {
                     }
                     .font(.system(size:12,weight:model.downloadCategory==id ? .semibold:.regular))
                     .padding(.horizontal,14).frame(height:34)
-                    .background {
+                    .harborBackground {
                         if model.downloadCategory==id {
                             HarborMaterial(shape:Capsule(),appearance:model.appearance,interactive:true)
                         }
@@ -61,5 +61,5 @@ struct NativeDownloadsView:View {
 
 private struct DownloadJobs:View {
     @ObservedObject var model:LauncherModel
-    var body:some View{ScrollView{VStack(alignment:.leading,spacing:18){Text("任务").font(.system(size:34,weight:.semibold));if model.works.isEmpty{HarborEmptyView("没有下载任务",systemImage:"arrow.down.circle")};ForEach(model.works){work in VStack(alignment:.leading,spacing:12){HStack{Text(work.title).font(.system(size:15,weight:.medium));Spacer();if work.active{Button("取消"){model.cancel(work)}.buttonStyle(HarborButtonStyle())}else{Image(systemName:work.error ? "exclamationmark.circle":"checkmark.circle").foregroundStyle(work.error ? Color.orange:Color.secondary)}};if let progress=work.progress{ProgressView(value:progress)}else if work.active{HarborActivityIndicator().controlSize(.small)};if !work.detail.isEmpty{Text(work.detail).font(.system(size:11)).harborSecondaryText().textSelection(.enabled)}}.padding(22).harborGlass(appearance:model.appearance,radius:22)}}.padding(28)}}
+    var body:some View{ScrollView{VStack(alignment:.leading,spacing:18){Text("任务").font(.system(size:34,weight:.semibold));if model.works.isEmpty{HarborEmptyView("没有下载任务",systemImage:"arrow.down.circle")};ForEach(model.works){work in VStack(alignment:.leading,spacing:12){HStack{Text(work.title).font(.system(size:15,weight:.medium));Spacer();if work.active{Button("取消"){model.cancel(work)}.buttonStyle(HarborButtonStyle())}else{HarborSymbol(systemName:work.error ? "exclamationmark.circle":"checkmark.circle").foregroundColor(work.error ? Color.orange:Color.secondary)}};if let progress=work.progress{HarborProgress(value:progress)}else if work.active{HarborActivityIndicator().harborControlSize(.small)};if !work.detail.isEmpty{Text(work.detail).font(.system(size:11)).harborSecondaryText().harborCopyable()}}.padding(22).harborGlass(appearance:model.appearance,radius:22)}}.padding(28)}}
 }

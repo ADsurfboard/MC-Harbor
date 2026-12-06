@@ -74,7 +74,7 @@ struct WindowConfigurator: NSViewRepresentable {
         window.titleVisibility = .hidden
         window.styleMask.insert(.fullSizeContentView)
         window.isMovableByWindowBackground = false
-        window.toolbarStyle = .unifiedCompact
+        if #available(macOS 11, *) { window.toolbarStyle = .unifiedCompact }
         window.contentView?.wantsLayer = true
         window.contentView?.layer?.backgroundColor = NSColor.clear.cgColor
         HarborWindowController.shared.register(window)
@@ -128,13 +128,13 @@ struct HarborSectionHeader: View {
             Text(eyebrow.uppercased())
                 .font(.system(size: 10, weight: .bold, design: .monospaced))
                 .tracking(1.4)
-                .foregroundStyle(HarborPalette.seaGlass)
+                .foregroundColor(HarborPalette.seaGlass)
             Text(title)
                 .font(.system(size: 31, weight: .semibold, design: .serif))
-                .foregroundStyle(theme.primaryText)
+                .foregroundColor(theme.primaryText)
             Text(detail)
                 .font(.system(size: 13))
-                .foregroundStyle(theme.secondaryText)
+                .foregroundColor(theme.secondaryText)
         }
     }
 }
@@ -151,8 +151,8 @@ struct HarborStatusPill: View {
         }
         .padding(.horizontal, 9)
         .padding(.vertical, 5)
-        .background(color.opacity(0.12), in: Capsule())
-        .foregroundStyle(color)
+        .harborFill(color.opacity(0.12), in: Capsule())
+        .foregroundColor(color)
     }
 }
 
@@ -168,16 +168,16 @@ struct HarborEmptyState: View {
         VStack(spacing: 14) {
             HarborSymbol(systemName: icon)
                 .font(.system(size: 34, weight: .light))
-                .foregroundStyle(HarborPalette.seaGlass)
+                .foregroundColor(HarborPalette.seaGlass)
             Text(title)
                 .font(.system(size: 17, weight: .semibold, design: .serif))
             Text(detail)
                 .font(.system(size: 12))
-                .foregroundStyle(theme.secondaryText)
+                .foregroundColor(theme.secondaryText)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 360)
         }
-        .foregroundStyle(theme.primaryText)
+        .foregroundColor(theme.primaryText)
         .frame(maxWidth: .infinity, minHeight: 240)
         .padding(28)
         .harborGlass(appearance: appearance)
@@ -194,17 +194,17 @@ struct HarborActivityOverlay: View {
         let theme = HarborTheme(appearance: appearance,style:customization)
         HStack(spacing: 15) {
             HarborActivityIndicator()
-                .controlSize(.small)
-                .tint(HarborPalette.seaGlass)
+                .harborControlSize(.small)
+                .accentColor(HarborPalette.seaGlass)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
                     .font(.system(size: 13, weight: .semibold))
                 Text(detail)
                     .font(.system(size: 10))
-                    .foregroundStyle(theme.secondaryText)
+                    .foregroundColor(theme.secondaryText)
             }
         }
-        .foregroundStyle(theme.primaryText)
+        .foregroundColor(theme.primaryText)
         .padding(.horizontal, 18)
         .padding(.vertical, 13)
         .harborGlass(appearance: appearance, radius: 18)
@@ -220,12 +220,12 @@ struct HarborToast: View {
         let theme = HarborTheme(appearance: appearance,style:customization)
         HStack(spacing: 10) {
             HarborSymbol(systemName: "checkmark.circle.fill")
-                .foregroundStyle(HarborPalette.seaGlass)
+                .foregroundColor(HarborPalette.seaGlass)
             Text(message)
                 .font(.system(size: 11, weight: .medium))
                 .lineLimit(3)
         }
-        .foregroundStyle(theme.primaryText)
+        .foregroundColor(theme.primaryText)
         .padding(.horizontal, 16)
         .padding(.vertical, 11)
         .harborGlass(appearance: appearance, radius: 16)

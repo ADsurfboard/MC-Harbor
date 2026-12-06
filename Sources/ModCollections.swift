@@ -46,9 +46,13 @@ struct CollectionArtwork:View {
     @State private var image:NSImage?
     private static let landscape=NSImage(contentsOf:NativePaths.resources.appendingPathComponent("Brand/CollectionLandscape.png"))
     var body:some View{Group{if let image{
-        if feathered{Image(nsImage:image).resizable().scaledToFit().mask(Image(nsImage:image).resizable().scaledToFit().blur(radius:0.65)).mask{Rectangle().fill(LinearGradient(stops:[.init(color:.clear,location:0),.init(color:.white,location:0.065),.init(color:.white,location:0.935),.init(color:.clear,location:1)],startPoint:.leading,endPoint:.trailing)).mask(LinearGradient(stops:[.init(color:.clear,location:0),.init(color:.white,location:0.065),.init(color:.white,location:0.935),.init(color:.clear,location:1)],startPoint:.top,endPoint:.bottom))}}
-        else{Image(nsImage:image).resizable().scaledToFit()}
-    }else{fallback}}.clipped().task(id:entry?.icon){
+        let artwork = Image(nsImage: image).resizable().scaledToFit()
+        if feathered {
+            artwork.mask(artwork.blur(radius: 0.65))
+        } else {
+            artwork
+        }
+    }else{fallback}}.clipped().harborTask(id:entry?.icon){
         image=nil
         let fallbackPath=NativePaths.resources.appendingPathComponent("Brand/CollectionLandscape.png").path
         var visual:CollectionVisual?
@@ -57,7 +61,7 @@ struct CollectionArtwork:View {
         guard !Task.isCancelled else{return}
         image=visual.map{NSImage(cgImage:$0.bitmap.image,size:.zero)};onColors?(visual?.colors)
     }}
-    private var fallback:some View{Group{if let image=Self.landscape{Image(nsImage:image).resizable().scaledToFill()}else{Color.gray.opacity(0.2).overlay(Image(systemName:"photo"))}}}
+    private var fallback:some View{Group{if let image=Self.landscape{Image(nsImage:image).resizable().scaledToFill()}else{Color.gray.opacity(0.2).overlay(HarborSymbol(systemName:"photo"))}}}
 }
 private struct CollectionDocumentTile:View {
     let entry:ModCollectionEntry?
@@ -106,13 +110,13 @@ struct ModFolderCard:View {
                 .frame(width:210,height:112,alignment:.bottom)
             CollectionPocketShape(opening:open ? 1:0).fill(tint.opacity(dark ? 0.16:0.14))
             Image(nsImage:Self.grain).resizable(resizingMode:.tile).opacity(dark ? 0.022:0.016)
-            CollectionPocketShape(opening:open ? 1:0).fill(LinearGradient(colors:[.white.opacity(dark ? 0.16:0.38),.white.opacity(0.05),.white.opacity(dark ? 0.04:0.22)],startPoint:.topLeading,endPoint:.bottomTrailing))
-            CollectionPocketShape(opening:open ? 1:0).fill(LinearGradient(colors:[.clear,(dark ? Color.black:Color.white).opacity(dark ? 0.12:0.26)],startPoint:.top,endPoint:.bottom))
+            CollectionPocketShape(opening:open ? 1:0).fill(LinearGradient(gradient:Gradient(colors:[.white.opacity(dark ? 0.16:0.38),.white.opacity(0.05),.white.opacity(dark ? 0.04:0.22)]),startPoint:.topLeading,endPoint:.bottomTrailing))
+            CollectionPocketShape(opening:open ? 1:0).fill(LinearGradient(gradient:Gradient(colors:[.clear,(dark ? Color.black:Color.white).opacity(dark ? 0.12:0.26)]),startPoint:.top,endPoint:.bottom))
         }.frame(width:210,height:112).clipShape(CollectionPocketShape(opening:open ? 1:0))
         // A narrow glint along the mouth only, rather than an outlined perimeter.
-        .overlay(CollectionPocketShape(opening:open ? 1:0).trim(from:0,to:0.32).stroke(LinearGradient(colors:[.white.opacity(0.65),.white.opacity(0.12),.clear],startPoint:.topLeading,endPoint:.bottomTrailing),style:StrokeStyle(lineWidth:0.7,lineCap:.round)))
-        .overlay(alignment:.bottomLeading){VStack(alignment:.leading,spacing:5){Text(folder.name).font(.system(size:14,weight:.semibold)).lineLimit(1);Text("\(folder.entries.count) 个模组").font(.system(size:10)).harborSecondaryText()}.padding(16).padding(.trailing,25)}
-        .overlay(alignment:.bottomTrailing){Image(systemName:"arrow.up.right").font(.system(size:11,weight:.medium)).frame(width:26,height:26).background(.white.opacity(dark ? 0.10:0.3),in:Circle()).padding(13)}
+        .overlay(CollectionPocketShape(opening:open ? 1:0).trim(from:0,to:0.32).stroke(LinearGradient(gradient:Gradient(colors:[.white.opacity(0.65),.white.opacity(0.12),.clear]),startPoint:.topLeading,endPoint:.bottomTrailing),style:StrokeStyle(lineWidth:0.7,lineCap:.round)))
+        .harborOverlay(alignment: .bottomLeading) {VStack(alignment:.leading,spacing:5){Text(folder.name).font(.system(size:14,weight:.semibold)).lineLimit(1);Text("\(folder.entries.count) 个模组").font(.system(size:10)).harborSecondaryText()}.padding(16).padding(.trailing,25)}
+        .harborOverlay(alignment: .bottomTrailing) {HarborSymbol(systemName:"arrow.up.right").font(.system(size:11,weight:.medium)).frame(width:26,height:26).harborFill(.white.opacity(dark ? 0.10:0.3),in:Circle()).padding(13)}
         .shadow(color:.black.opacity(dark ? 0.18:0.065),radius:5,x:0,y:4)
         .scaleEffect(x:1,y:open ? 0.955:1,anchor:.bottom)
         .offset(y:open ? 3:0)
@@ -124,13 +128,13 @@ struct ModFolderCard:View {
         ZStack(alignment:.bottom){
             CollectionFolderShape().fill((dark ? Color(white:0.46):Color.white).opacity(dark ? 0.13:0.19))
                 .overlay(CollectionFolderShape().fill(tint.opacity(0.075)))
-                .overlay(CollectionFolderShape().fill(LinearGradient(colors:[.white.opacity(0.24),.clear,.black.opacity(0.035)],startPoint:.topLeading,endPoint:.bottomTrailing)))
+                .overlay(CollectionFolderShape().fill(LinearGradient(gradient:Gradient(colors:[.white.opacity(0.24),.clear,.black.opacity(0.035)]),startPoint:.topLeading,endPoint:.bottomTrailing)))
                 .frame(width:200,height:141).offset(y:-9)
                 .scaleEffect(x:1,y:open ? 1.015:1,anchor:.bottom)
             documents(time:time)
             shell(time:time)
         }.frame(width:238,height:203)
-            .background(alignment:.bottom){Ellipse().fill(.black.opacity(dark ? 0.14:0.07)).frame(width:180,height:13).blur(radius:open ? 13:8).offset(y:8)}
+            .harborBackground(alignment: .bottom) {Ellipse().fill(.black.opacity(dark ? 0.14:0.07)).frame(width:180,height:13).blur(radius:open ? 13:8).offset(y:8)}
             .frame(maxWidth:.infinity).contentShape(RoundedRectangle(cornerRadius:24))
     }.buttonStyle(HarborPressButtonStyle(pressedScale:0.98,pressedOffset:0))
         .onHover{hovering=$0}.animation(reduceMotion ? nil:.spring(response:0.44,dampingFraction:0.78),value:hovering)
@@ -139,7 +143,7 @@ struct ModFolderCard:View {
 struct ModCollectionsView:View {
     @ObservedObject var model:LauncherModel
     @ObservedObject private var store=ModCollectionStore.shared
-    var body:some View{ScrollView{VStack(alignment:.leading,spacing:24){HStack{VStack(alignment:.leading,spacing:7){Text("模组夹").font(.system(size:34,weight:.semibold));Text("收藏常用模组，按实例版本导入。").font(.system(size:12)).harborSecondaryText()};Spacer();Button{do{if let id=try store.promptCreate(){model.modal = .collection(id)}}catch{model.errorMessage=error.localizedDescription}}label:{Label("新建模组夹",systemImage:"folder.badge.plus")}.buttonStyle(HarborButtonStyle(prominent:true))};if store.folders.isEmpty{HarborEmptyView("从下载详情收藏模组，或在实例内批量收藏",systemImage:"folder")};LazyVGrid(columns:[GridItem(.adaptive(minimum:250),spacing:20)],spacing:24){ForEach(store.folders){folder in ModFolderCard(folder:folder){model.modal = .collection(folder.id)}}}}.padding(28)}}
+    var body:some View{ScrollView{VStack(alignment:.leading,spacing:24){HStack{VStack(alignment:.leading,spacing:7){Text("模组夹").font(.system(size:34,weight:.semibold));Text("收藏常用模组，按实例版本导入。").font(.system(size:12)).harborSecondaryText()};Spacer();Button{do{if let id=try store.promptCreate(){model.modal = .collection(id)}}catch{model.errorMessage=error.localizedDescription}}label:{HarborLabel("新建模组夹",systemImage:"folder.badge.plus")}.buttonStyle(HarborButtonStyle(prominent:true))};if store.folders.isEmpty{HarborEmptyView("从下载详情收藏模组，或在实例内批量收藏",systemImage:"folder")};HarborTiles(minimum:250,gap:20,spacing:24){ForEach(store.folders){folder in ModFolderCard(folder:folder){model.modal = .collection(folder.id)}}}}.padding(28)}}
 }
 struct ModCollectionPanel:View {
     @ObservedObject var model:LauncherModel
@@ -155,13 +159,13 @@ struct ModCollectionPanel:View {
     @State private var detailEntry:ModCollectionEntry?
     private var folder:ModCollection?{store.folders.first{$0.id==folderID}}
     private var filtered:[ModCollectionEntry]{folder?.entries.filter{query.isEmpty || $0.title.localizedCaseInsensitiveContains(query)} ?? []}
-    var body:some View{VStack(spacing:18){HStack{Text("模组夹").font(.system(size:25,weight:.semibold));Spacer();Button{model.modal=nil}label:{Image(systemName:"xmark").frame(width:22,height:22)}.buttonStyle(HarborButtonStyle())};HStack{TextField("名称",text:$name).textFieldStyle(.roundedBorder);ColorPicker("颜色",selection:Binding(get:{color=="none" ? .gray:Color(hexString:color)},set:{color=$0.hexString}),supportsOpacity:false).frame(width:95);Button(color=="none" ? "无颜色 ✓":"无颜色"){color="none"}.buttonStyle(HarborButtonStyle());Button("保存"){do{try store.update(folderID,name:name,color:color)}catch{model.errorMessage=error.localizedDescription}}.buttonStyle(HarborButtonStyle())};HStack{SearchBox(prompt:"搜索模组夹内的模组",query:$query);Menu("显示信息"){CollectionDisplayOptions(settings:$model.preferences.collectionDisplay)}.buttonStyle(HarborButtonStyle())}
-        ScrollView{LazyVStack(spacing:9){ForEach(filtered){entry in CollectionEntryRow(entry:entry,settings:model.preferences.collectionDisplay,selected:selection.contains(entry.id),toggle:{if selection.contains(entry.id){selection.remove(entry.id)}else{selection.insert(entry.id)}},details:{detailEntry=entry})}}}.frame(minHeight:200,maxHeight:.infinity)
+    var body:some View{VStack(spacing:18){HStack{Text("模组夹").font(.system(size:25,weight:.semibold));Spacer();Button{model.modal=nil}label:{HarborSymbol(systemName:"xmark").frame(width:22,height:22)}.buttonStyle(HarborButtonStyle())};HStack{TextField("名称",text:$name).textFieldStyle(.roundedBorder);HarborColorPicker("颜色",selection:Binding(get:{color=="none" ? .gray:Color(hexString:color)},set:{color=$0.hexString}),supportsOpacity:false).frame(width:95);Button(color=="none" ? "无颜色 ✓":"无颜色"){color="none"}.buttonStyle(HarborButtonStyle());Button("保存"){do{try store.update(folderID,name:name,color:color)}catch{model.errorMessage=error.localizedDescription}}.buttonStyle(HarborButtonStyle())};HStack{SearchBox(prompt:"搜索模组夹内的模组",query:$query);HarborMenu("显示信息"){CollectionDisplayOptions(settings:$model.preferences.collectionDisplay)}.buttonStyle(HarborButtonStyle())}
+        ScrollView{HarborRows(spacing:9){ForEach(filtered){entry in CollectionEntryRow(entry:entry,settings:model.preferences.collectionDisplay,selected:selection.contains(entry.id),toggle:{if selection.contains(entry.id){selection.remove(entry.id)}else{selection.insert(entry.id)}},details:{detailEntry=entry})}}}.frame(minHeight:200,maxHeight:.infinity)
 
-        HStack{Button(selection.count==filtered.count ? "取消全选":"全选"){selection=selection.count==filtered.count ? []:Set(filtered.map(\.id))};Button("移出所选",role:.destructive){do{try store.remove(selection,folder:folderID);selection=[]}catch{model.errorMessage=error.localizedDescription}}.disabled(selection.isEmpty || busy);Spacer();Text(status).font(.system(size:11)).harborSecondaryText().lineLimit(2)}.buttonStyle(HarborButtonStyle())
+        HStack{Button(selection.count==filtered.count ? "取消全选":"全选"){selection=selection.count==filtered.count ? []:Set(filtered.map(\.id))};Button("移出所选"){do{try store.remove(selection,folder:folderID);selection=[]}catch{model.errorMessage=error.localizedDescription}}.disabled(selection.isEmpty || busy);Spacer();Text(status).font(.system(size:11)).harborSecondaryText().lineLimit(2)}.buttonStyle(HarborButtonStyle())
         HStack{Picker("目标实例",selection:$target){Text("选择实例").tag("");ForEach(model.games){Text(model.displayName($0)+" · "+$0.version+" / "+$0.loader).tag($0.id)}};Button(busy ? "正在检查兼容性…":"导入所选到实例"){install()}.buttonStyle(HarborButtonStyle(prominent:true)).disabled(busy || selection.isEmpty || target.isEmpty)}
-        HStack{Button("删除模组夹",role:.destructive){let alert=NSAlert();alert.messageText="删除此模组夹？";alert.informativeText="不会删除任何实例里的模组。";alert.addButton(withTitle:"删除");alert.addButton(withTitle:"取消");if alert.runModal() == .alertFirstButtonReturn{do{try store.delete(folderID);model.modal=nil}catch{model.errorMessage=error.localizedDescription}}}.buttonStyle(HarborBareButtonStyle());Spacer();Text("在线收藏会重新匹配 Minecraft 版本、加载器及前置。本地 JAR 请自行确认兼容性。").font(.system(size:10)).harborSecondaryText()}
-    }.padding(26).sheet(item:$detailEntry){entry in CollectionEntryDetails(entry:entry,translate:model.preferences.translateModDescriptions)}.task{if let folder{name=folder.name;color=folder.color};target=model.selected?.id ?? ""}}
+        HStack{Button("删除模组夹"){let alert=NSAlert();alert.messageText="删除此模组夹？";alert.informativeText="不会删除任何实例里的模组。";alert.addButton(withTitle:"删除");alert.addButton(withTitle:"取消");if alert.runModal() == .alertFirstButtonReturn{do{try store.delete(folderID);model.modal=nil}catch{model.errorMessage=error.localizedDescription}}}.buttonStyle(HarborBareButtonStyle());Spacer();Text("在线收藏会重新匹配 Minecraft 版本、加载器及前置。本地 JAR 请自行确认兼容性。").font(.system(size:10)).harborSecondaryText()}
+    }.padding(26).sheet(item:$detailEntry){entry in CollectionEntryDetails(entry:entry,translate:model.preferences.translateModDescriptions)}.harborTask{if let folder{name=folder.name;color=folder.color};target=model.selected?.id ?? ""}}
     private func install(){guard let game=model.games.first(where:{$0.id==target}),let folder else{return};guard !model.running.contains(game.id) else{model.errorMessage="请先退出目标实例，再批量导入模组。";return};let entries=folder.entries.filter{selection.contains($0.id)};busy=true
         Task{defer{busy=false};do{
             var plan:[AddonPlanItem]=[];var versions:[String:String]=[:]

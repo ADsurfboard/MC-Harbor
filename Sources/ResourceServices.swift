@@ -31,7 +31,8 @@ private final class QueryProcess:@unchecked Sendable {
 }
 enum BackendQuery {
     static func run(_ input:[String:Any],event:@escaping([String:Any])->Void={_ in})async throws->[String:Any]{
-        let state=QueryProcess();return try await withTaskCancellationHandler{try await withCheckedThrowingContinuation{continuation in state.register(continuation);do{try Task.checkCancellation();let process=try JavaBridge.start(input:input,event:event,completion:{state.resolve($0)});state.set(process)}catch{state.resolve(.failure(error))}}}onCancel:{state.cancel()}
+        let java = try await LightRuntime.shared.executable()
+        let state=QueryProcess();return try await withTaskCancellationHandler{try await withCheckedThrowingContinuation{continuation in state.register(continuation);do{try Task.checkCancellation();let process=try JavaBridge.start(java:java,input:input,event:event,completion:{state.resolve($0)});state.set(process)}catch{state.resolve(.failure(error))}}}onCancel:{state.cancel()}
     }
 }
 enum ResourceService {

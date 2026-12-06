@@ -48,11 +48,11 @@ struct HarborButtonStyle:ButtonStyle {
     func makeBody(configuration:Configuration)->some View {
         configuration.label
             .font(.system(size:12,weight:.medium))
-            .foregroundStyle(prominent ? customization.buttonInk:customization.primaryText)
+            .foregroundColor(prominent ? customization.buttonInk:customization.primaryText)
             .environment(\.harborIconInk,prominent ? customization.buttonInk:nil)
             .padding(.horizontal,16).padding(.vertical,9)
-            .background{ZStack{HarborMaterial(shape:Capsule(),appearance:appearance,interactive:true);if prominent{Capsule().fill(customization.buttonFill.opacity(frosted ? 0.8:1))}}}
-            .contentShape(.interaction,Capsule())
+            .harborBackground {ZStack{HarborMaterial(shape:Capsule(),appearance:appearance,interactive:true);if prominent{Capsule().fill(customization.buttonFill.opacity(frosted ? 0.8:1))}}}
+            .contentShape(Capsule())
             .overlay(Capsule().stroke(customization.border ?? .white.opacity(prominent ? 0.25:0.12),lineWidth:0.6))
 
             .scaleEffect(configuration.isPressed && !performance ? (reduceMotion ? 0.98:0.94):1)
@@ -66,7 +66,7 @@ struct HarborButtonStyle:ButtonStyle {
 
 struct HarborBareButtonStyle:ButtonStyle {
     func makeBody(configuration:Configuration)->some View{
-        configuration.label.frame(minWidth:28,minHeight:28).contentShape(.interaction,RoundedRectangle(cornerRadius:9)).opacity(configuration.isPressed ? 0.72:1)
+        configuration.label.frame(minWidth:28,minHeight:28).contentShape(RoundedRectangle(cornerRadius:9)).opacity(configuration.isPressed ? 0.72:1)
             .harborOnChange(of:configuration.isPressed){_,pressed in if pressed{HarborAudio.shared.play(.select)}}
             .onHover{inside in if inside{HarborAudio.shared.play(.focus)}}
     }

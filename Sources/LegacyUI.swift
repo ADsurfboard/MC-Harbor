@@ -1,6 +1,6 @@
 import AppKit
+import Combine
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// SwiftUI's two-value onChange was introduced after macOS 13.
 private struct HarborChangeObserver<Value: Equatable>: ViewModifier {
@@ -14,12 +14,19 @@ private struct HarborChangeObserver<Value: Equatable>: ViewModifier {
         _previous = State(initialValue: value)
     }
 
-    func body(content: Content) -> some View {
-        content.onChange(of: value) { newValue in
-            let oldValue = previous
-            previous = newValue
-            action(oldValue, newValue)
+    @ViewBuilder func body(content: Content) -> some View {
+        if #available(macOS 11, *) {
+            content.onChange(of: value, perform: change)
+        } else {
+            content.onReceive(Just(value), perform: change)
         }
+    }
+
+    private func change(_ value: Value) {
+        guard value != previous else { return }
+        let oldValue = previous
+        previous = value
+        action(oldValue, value)
     }
 }
 
@@ -39,12 +46,12 @@ extension View {
     }
     @ViewBuilder func harborDropFiles(action:@escaping([URL])->Void)->some View {
         if #available(macOS 13.0, *) { self.dropDestination(for:URL.self){urls,_ in action(urls);return true} }
-        else { self.onDrop(of:[UTType.fileURL.identifier],isTargeted:nil){providers in
-            let candidates=providers.filter{$0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier)}
+        else { self.onDrop(of:["public.file-url"],isTargeted:nil){providers in
+            let candidates=providers.filter{$0.hasItemConformingToTypeIdentifier("public.file-url")}
             guard !candidates.isEmpty else{return false}
             let group=DispatchGroup(),lock=NSLock();var urls:[URL]=[]
             for provider in candidates {
-                group.enter();provider.loadItem(forTypeIdentifier:UTType.fileURL.identifier,options:nil){item,_ in
+                group.enter();provider.loadItem(forTypeIdentifier:"public.file-url",options:nil){item,_ in
                     let url:URL?
                     if let value=item as? URL{url=value}
                     else if let value=item as? Data{url=URL(dataRepresentation:value,relativeTo:nil)}
@@ -80,11 +87,11 @@ struct HarborEmptyView: View {
 
     var body: some View {
         VStack(spacing: 9) {
-            Image(systemName: systemImage).font(.system(size: 30, weight: .light))
+            HarborSymbol(systemName: systemImage).font(.system(size: 30, weight: .light))
             Text(title).font(.system(size: 15, weight: .medium))
             if let description { description.font(.system(size: 11)).multilineTextAlignment(.center) }
         }
-        .foregroundStyle(.secondary)
+        .foregroundColor(.secondary)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(20)
     }

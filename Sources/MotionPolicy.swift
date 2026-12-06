@@ -12,5 +12,5 @@ struct HarborMotionPolicy {
 
 struct HarborActivityIndicator:View {
     @Environment(\.harborPerformanceMode) private var performance
-    var body:some View{Group{if performance{Image(systemName:"hourglass").foregroundStyle(.secondary).accessibilityLabel("处理中")}else{ProgressView()}}}
+    var body:some View{Group{if performance{HarborSymbol(systemName:"hourglass").foregroundColor(.secondary).harborAXLabel("处理中")}else{HarborProgress()}}}
 }

@@ -1,55 +1,144 @@
-"""Package the native app with its own headless Java runtime; never copies player data."""
-from pathlib import Path
-import os, plistlib, shutil, subprocess, zipfile
+"""Package MC Harbor Light without bundling a JVM or player data."""
 
-root=Path(__file__).resolve().parent.parent
-build=root/'build'
-app=build/'MC Harbor.app'
-if app.exists():shutil.rmtree(app)
-contents=app/'Contents';resources=contents/'Resources';macos=contents/'MacOS'
-for directory in [resources,macos]:directory.mkdir(parents=True,exist_ok=True)
-shutil.copy2(build/'MCHarbor',macos/'MCHarbor')
-subprocess.run(['swiftc','-O','-target','x86_64-apple-macos12.0',str(root/'tools/InstanceShortcut.swift'),'-o',str(resources/'InstanceShortcut')],check=True)
-subprocess.run(['/usr/bin/codesign','--force','--sign','-',str(resources/'InstanceShortcut')],check=True)
-with (contents/'Info.plist').open('wb') as file:
-    plistlib.dump({'CFBundleName':'MC Harbor','CFBundleDisplayName':'MC Harbor','CFBundleExecutable':'MCHarbor','CFBundleIdentifier':'net.morben.shenggan.launcher','CFBundlePackageType':'APPL','CFBundleVersion':'172','CFBundleShortVersionString':'1.7.2','CFBundleIconFile':'HarborMark.icns','LSMinimumSystemVersion':'12.0','LSArchitecturePriority':['x86_64'],'NSHighResolutionCapable':True,'NSPrincipalClass':'NSApplication','CFBundleURLTypes':[{'CFBundleURLName':'MC Harbor Instance Shortcut','CFBundleURLSchemes':['mcharbor'],'CFBundleTypeRole':'Viewer'}],'NSHumanReadableCopyright':'HMCL © huangyuhui and contributors. Native interface adapted from WinHarbor. GPL-3.0-or-later.'},file)
-shutil.copy2(build/'Backend.jar',resources/'Backend.jar')
-core=Path(os.environ.get('HMCL_CORE_JAR',str(root/'vendor/HMCLCore.jar' if (root/'vendor/HMCLCore.jar').exists() else Path('/Applications/稳定版我的世界启动器.jar'))))
-shutil.copy2(core,resources/'HMCLCore.jar')
-for name in ['Loaders','Brand','SkinViewer','Skins','Localization','Contributors']:
-    shutil.copytree(root/'Assets'/name,resources/name,dirs_exist_ok=True)
-with zipfile.ZipFile(core) as upstream:
-    (resources/'Localization/mod_data.txt').write_bytes(upstream.read('assets/mod_data.txt'))
-for name in ['welcome.mp3','welcome-male.mp3','welcome-female2.mp3','welcome-male2.mp3']:
-    shutil.copy2(root/'Assets/Voice'/name,resources/name)
-shutil.copy2(root/'Assets/Services.json',resources/'Services.json')
-if (resources/'welcome.wav').exists():(resources/'welcome.wav').unlink()
-if (build/'Interface.soundbank').exists():shutil.copy2(build/'Interface.soundbank',resources/'Interface.soundbank')
-elif os.environ.get('HARBOR_TEST_WITHOUT_SFX')!='1':raise SystemExit('Release soundbank is missing.')
-if (resources/'Sounds').exists():shutil.rmtree(resources/'Sounds')
-shutil.copytree(Path(os.environ['HARBOR_RUNTIME_HOME']),resources/'Runtime',symlinks=True)
-fx=resources/'javafx';fx.mkdir(exist_ok=True)
-fxroot=Path(os.environ.get('HMCL_FX_DIR',str(build/'intel-deps')))
-for file in fxroot.glob('javafx-*-21.0.8-mac.jar'):shutil.copy2(file,fx/file.name)
-license_dir=resources/'Licenses';license_dir.mkdir(exist_ok=True)
-source=root/'Licenses' if (root/'Licenses').exists() else root.parent/'Harbor'/'upstream'
-for file in source.glob('LICENSE*'):shutil.copy2(file,license_dir/file.name)
-if not any(license_dir.glob('LICENSE*')):
-    for file in (root.parent/'Harbor'/'upstream').glob('LICENSE*'):shutil.copy2(file,license_dir/file.name)
-shutil.copy2(root/'Licenses/Terracotta-AGPL-3.0.txt',license_dir/'Terracotta-AGPL-3.0.txt')
-shutil.copy2(root/'Licenses/Terracotta-IPC-EXCEPTION.md',license_dir/'Terracotta-IPC-EXCEPTION.md')
-(license_dir/'NOTICE.txt').write_text('MC Harbor 1.7.2 Intel compatibility edition\nNative macOS UI adapted from the user-provided WinHarbor SwiftUI/AppKit source.\nHMCL stable engine © huangyuhui and contributors, GPL-3.0-or-later. Default loader artwork redrawn with imagegen; original instance and resource icons retained.\nOpenJFX 21.0.8 is distributed under GPLv2 with Classpath Exception; see project source links in the delivery guide.\nEclipse Temurin OpenJDK 21 runtime is distributed under GPLv2 with Classpath Exception; bundled legal notices are in Runtime/legal.\nWelcome announcements: four user-provided ElevenLabs recordings (Clara, Adam, Clara 2, Morgan), retained byte-for-byte and played offline without rate or timbre modification.\nInterface sounds by JDSherbert — https://jdsherbert.itch.io/ultimate-ui-sfx-pack. Used in this finished app as a soundbank under the author license; no standalone redistribution. No Steam sound is sampled.\nMinecraft skin preview: skinview3d 3.4.2 by bs-community (MIT), with Three.js and skinview-utils; license texts retained in SkinViewer.\nOriginal folded h design developed from the user reference and imagegen; production transparent icon rendered from native vector paths. Design history included in corresponding source.\nLocalization metadata: xfl03/I18nUpdateMod3 (AGPL-3.0); license retained in Localization/I18nUpdateMod.LICENSE.\nOptional community language pack: CFPAOrg/Minecraft-Mod-Language-Package (CC BY-NC-SA 4.0), downloaded on demand with MD5 verification; exported translations retain attribution. Full license retained in Localization/CFPA.LICENSE.\nHabier/minecraft-modpack-translator (MIT) informed the extraction workflow; no external GUI or AI service is bundled. Reference license retained in Localization/Habier.LICENSE.\nTerracotta © burningtnt and contributors, AGPL-3.0-or-later with the upstream IPC exception for unmodified executables; downloaded on demand from official releases. Visible UI attribution and upstream source link retained. EasyTier is embedded by Terracotta; no changes to either core.\nOptical interactions draw inspiration from reactdrops.dev; no third-party brand graphics are included.\n')
-iconset=build/'AppIcon.iconset'
-subprocess.run(['swift',str(root/'tools/make-icon.swift'),str(iconset)],check=True)
-for old_icon in resources.glob('*.icns'):old_icon.unlink()
-subprocess.run(['/usr/bin/iconutil','-c','icns',str(iconset),'-o',str(resources/'HarborMark.icns')],check=True)
-# Sign inner runtime Mach-O files before the enclosing bundle.
-runtime=resources/'Runtime'
-for file in sorted(runtime.rglob('*')):
-    if not file.is_file() or file.is_symlink():continue
-    with file.open('rb') as stream:magic=stream.read(4)
-    if magic in [b'\xcf\xfa\xed\xfe',b'\xfe\xed\xfa\xcf',b'\xca\xfe\xba\xbe']:
-        subprocess.run(['/usr/bin/codesign','--force','--sign','-',str(file)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
-subprocess.run(['/usr/bin/codesign','--force','--sign','-',str(app)],check=True)
-subprocess.run(['/usr/bin/codesign','--verify','--deep','--strict',str(app)],check=True)
-print(app)
+import hashlib
+import os
+from pathlib import Path
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+BUILD = ROOT / "build"
+APP_NAME = "MC Harbor Light"
+BUNDLE_ID = "net.morben.shenggan.launcher.light"
+EXECUTABLE = "MCHarborLight"
+SHORTCUT = "InstanceShortcut"
+APP = BUILD / (APP_NAME + ".app")
+
+
+def run(*arguments):
+    subprocess.run(arguments, check=True)
+
+
+def swift_back_deployment():
+    swiftc = Path(subprocess.check_output(["xcrun", "--find", "swiftc"], text=True).strip())
+    library = swiftc.parent.parent / "lib/swift-5.5/macosx/libswift_Concurrency.dylib"
+    if not library.is_file():
+        raise SystemExit("The selected Swift toolchain is missing its macOS back-deployment library.")
+    return library
+
+
+def copy_resources(resources):
+    core = Path(os.environ.get("HMCL_CORE_JAR", str(ROOT / "vendor/HMCLCore.jar")))
+    shutil.copy2(core, resources / "HMCLCore.jar")
+    shutil.copy2(BUILD / "Backend.jar", resources / "Backend.jar")
+    for name in ("Brand", "SkinViewer", "Skins", "Localization", "Contributors"):
+        shutil.copytree(ROOT / "Assets" / name, resources / name)
+    loader_art = resources / "Loaders"
+    loader_art.mkdir()
+    for image in sorted((ROOT / "Assets/Loaders").glob("*.png")):
+        subprocess.run(["/usr/bin/sips", "-Z", "384", image, "--out", loader_art / image.name],
+                       check=True, stdout=subprocess.DEVNULL)
+    with zipfile.ZipFile(core) as upstream:
+        (resources / "Localization/mod_data.txt").write_bytes(upstream.read("assets/mod_data.txt"))
+
+    for voice in sorted((ROOT / "Assets/Voice").glob("welcome*.mp3")):
+        shutil.copy2(voice, resources / voice.name)
+    shutil.copy2(ROOT / "Assets/Services.json", resources)
+    bank = BUILD / "Interface.soundbank"
+    if bank.exists():
+        shutil.copy2(bank, resources / bank.name)
+    elif os.environ.get("HARBOR_TEST_WITHOUT_SFX") != "1":
+        raise SystemExit("Release soundbank is missing.")
+
+    javafx = resources / "javafx"
+    javafx.mkdir()
+    fx = Path(os.environ.get("HMCL_FX_DIR", str(BUILD / "light-deps")))
+    jars = sorted(fx.glob("javafx-*-21.0.8-mac.jar"))
+    if len(jars) != 3:
+        raise SystemExit("Expected three pinned OpenJFX JARs from build-native.py.")
+    for jar in jars:
+        with zipfile.ZipFile(jar) as original, zipfile.ZipFile(javafx / jar.name, "w") as slim:
+            for entry in original.infolist():
+                # Only the Java APIs are used by the headless bridge.
+                if not entry.filename.endswith((".so", ".dylib", ".dll", ".jnilib")):
+                    slim.writestr(entry, original.read(entry))
+
+    licenses = resources / "Licenses"
+    shutil.copytree(ROOT / "Licenses", licenses)
+    (licenses / "NOTICE.txt").write_text(
+        "MC Harbor Light\n"
+        "Native macOS interface adapted from WinHarbor.\n"
+        "HMCL engine © huangyuhui and contributors, GPL-3.0-or-later.\n"
+        "OpenJFX 21.0.8 is distributed under GPLv2 with the Classpath Exception.\n"
+        "OpenJFX source: https://github.com/openjdk/jfx/tree/21.0.8%2B1\n"
+        "BellSoft Liberica OpenJDK 17 is obtained from BellSoft only when needed.\n"
+        "Swift concurrency back-deployment support comes from the Apple Swift toolchain.\n"
+        "Interface sounds by JDSherbert, licensed for use in the finished application.\n"
+        "Welcome announcements are the author's four supplied ElevenLabs recordings.\n"
+        "Minecraft skin preview: skinview3d by bs-community (MIT) with Three.js.\n"
+        "Localization metadata: xfl03/I18nUpdateMod3 (AGPL-3.0).\n"
+        "Optional community translations: CFPAOrg/Minecraft-Mod-Language-Package (CC BY-NC-SA 4.0).\n"
+        "Terracotta © burningtnt and contributors, AGPL-3.0-or-later with its upstream IPC exception.\n",
+        encoding="utf-8")
+
+
+def package():
+    version = re.search(r'static let version = "([0-9.]+)"', (ROOT / "Sources/Brand.swift").read_text()).group(1)
+    if APP.exists():
+        shutil.rmtree(APP)
+    contents = APP / "Contents"
+    resources = contents / "Resources"
+    macos = contents / "MacOS"
+    frameworks = contents / "Frameworks"
+    for directory in (resources, macos, frameworks):
+        directory.mkdir(parents=True)
+    shutil.copy2(BUILD / EXECUTABLE, macos / EXECUTABLE)
+    shutil.copy2(BUILD / SHORTCUT, resources / SHORTCUT)
+    compatibility = frameworks / "libswift_Concurrency.dylib"
+    shutil.copy2(swift_back_deployment(), compatibility)
+
+    info = {
+        "CFBundleName": APP_NAME,
+        "CFBundleDisplayName": APP_NAME,
+        "CFBundleExecutable": EXECUTABLE,
+        "CFBundleIdentifier": BUNDLE_ID,
+        "CFBundlePackageType": "APPL",
+        "CFBundleVersion": "1",
+        "CFBundleShortVersionString": version,
+        "CFBundleIconFile": "HarborMark.icns",
+        "LSMinimumSystemVersion": "10.15",
+        "LSMinimumSystemVersionByArchitecture": {"x86_64": "10.15", "arm64": "11.0"},
+        "LSArchitecturePriority": ["arm64", "x86_64"],
+        "NSHighResolutionCapable": True,
+        "NSPrincipalClass": "NSApplication",
+        "CFBundleURLTypes": [{"CFBundleURLName": "MC Harbor Light Instance Shortcut",
+                              "CFBundleURLSchemes": ["mcharbor-light"], "CFBundleTypeRole": "Viewer"}],
+        "NSHumanReadableCopyright": "MC Harbor Light · ADsurfboard · GPL-3.0-or-later",
+    }
+    (contents / "Info.plist").write_bytes(plistlib.dumps(info))
+    copy_resources(resources)
+
+    iconset = BUILD / "LightAppIcon.iconset"
+    run("swift", str(ROOT / "tools/make-icon.swift"), str(iconset))
+    run("/usr/bin/iconutil", "-c", "icns", str(iconset), "-o", str(resources / "HarborMark.icns"))
+    for item in (compatibility, resources / SHORTCUT, APP):
+        run("/usr/bin/codesign", "--force", "--sign", "-", str(item))
+    run("/usr/bin/codesign", "--verify", "--deep", "--strict", str(APP))
+
+    size = sum(path.stat().st_size for path in APP.rglob("*") if path.is_file())
+    if size > 50_000_000:
+        raise SystemExit(f"Application is {size:,} bytes, above the 50 MB bundle budget.")
+    archive = BUILD / f"MC-Harbor-Light-{version}-macOS-universal.zip"
+    archive.unlink(missing_ok=True)
+    run("/usr/bin/ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", str(APP), str(archive))
+    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+    (BUILD / "MC-Harbor-Light-SHA256.txt").write_text(f"{digest}  {archive.name}\n", encoding="ascii")
+    print(f"{APP}: {size:,} bytes\n{archive}: {archive.stat().st_size:,} bytes")
+
+
+if __name__ == "__main__":
+    package()

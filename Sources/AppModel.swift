@@ -3,7 +3,6 @@ import SwiftUI
 import Combine
 import Darwin
 import Security
-import UniformTypeIdentifiers
 
 @MainActor final class LauncherModel: ObservableObject {
     @Published var preferences: NativePreferences { didSet { if preferences.performanceMode{showIntro=false};persist() } }
@@ -84,7 +83,6 @@ import UniformTypeIdentifiers
         HarborAudio.shared.configure(enabled:preferences.soundsEnabled,volume:preferences.soundVolume)
         scan()
         if let bytes=try? Data(contentsOf:NativePaths.root.appendingPathComponent("migration.json")),let receipt=try? JSONDecoder().decode(MigrationReceipt.self,from:bytes){migrationStatus="已接入 \(receipt.instances) 个游戏 · \(accounts.count) 个账号"}
-        else if ProcessInfo.processInfo.environment["SHENGGAN_DATA_DIR"]==nil{Task{migrateHMCL()}}
         monitorInstanceShortcuts()
     }
     func persist() {
@@ -157,7 +155,7 @@ import UniformTypeIdentifiers
         backend("launch",title:"启动 "+game.id,arguments:args){_ in self.running.remove(game.id)}
     }
     func repair(_ game:GameInstance) { backend("repair",title:"校验 "+game.id,arguments:["id":game.id,"runDirectory":game.runDirectory]){_ in self.toast("校验完成") } }
-    func importPack(){let p=NSOpenPanel();p.allowedContentTypes=[.zip,UTType(filenameExtension:"mrpack") ?? .data];if p.runModal() == .OK,let url=p.url{importPack(url)}}
+    func importPack(){let p=NSOpenPanel();p.allowedFileTypes=["zip","mrpack"];if p.runModal() == .OK,let url=p.url{importPack(url)}}
     func importPack(_ url:URL){
         guard ["zip","mrpack"].contains(url.pathExtension.lowercased()) else{errorMessage="请拖入 ZIP 或 MRPACK 整合包。";return}
         guard !packImporting else{errorMessage="已有整合包正在导入，请等待该任务完成后再导入下一个。";return};packImporting=true
@@ -205,30 +203,102 @@ import UniformTypeIdentifiers
     }
     func removeAccount(_ account:LauncherAccount) { accounts.removeAll{$0.id==account.id};KeychainStore.remove(account.id);saveAccounts() }
     func saveAccounts() { if let data=try? JSONEncoder().encode(accounts){try? data.write(to:NativePaths.root.appendingPathComponent("accounts.json"),options:.atomic)} }
-    func backend(_ command:String,title:String,arguments:[String:Any],silent:Bool=false,done:@escaping([String:Any])->Void) {
-        let job=WorkItem(title:title);if !silent { works.insert(job,at:0) }
-        var input=arguments;input["command"]=command;input["root"]=preferences.gameRoot;input["source"]=preferences.downloadSource;input["threads"]=preferences.downloadThreads;input["clientID"]=preferences.microsoftClientID
-        if works.count > 150 { works = works.enumerated().filter { $0.offset < 150 || $0.element.active }.map(\.element) }
-        do {
-            let process=try JavaBridge.start(input:input,event:{[weak self] event in Task{@MainActor in guard let self else{return};if let updated=event["data"],event["event"] as? String=="accountUpdated",let id=arguments["accountID"] as? String,let bytes=try? JSONSerialization.data(withJSONObject:updated){try? KeychainStore.write(bytes,id:id)}
-                if !silent,let message=event["message"] as? String{if self.logLines.count>400{self.logLines.removeFirst(100)};self.logLines.append(message);if let i=self.works.firstIndex(where:{$0.id==job.id}){self.works[i].detail=message}}
-                if let value=event["progress"] as? Double,let i=self.works.firstIndex(where:{$0.id==job.id}){self.works[i].progress=value}
-                if let code=event["deviceCode"] as? String{self.deviceCode=code;self.verificationURL=event["url"] as? String}
-                if event["event"] as? String == "launched",let id=arguments["id"] as? String{self.running.insert(id);if let game=self.games.first(where:{$0.id==id}){self.social.begin(game,name:self.displayName(game),id:arguments["historySessionID"] as? String ?? UUID().uuidString)};if let i=self.works.firstIndex(where:{$0.id==job.id}){self.works[i].active=false};self.toast("游戏已启动")
-                    switch self.preferences.postLaunch {
-                    case .keep: break
-                    case .hide: NSApp.hide(nil)
-                    case .quit:
-                        self.flushPreferences()
-                        NSApp.terminate(nil)
+    func backend(_ command: String, title: String, arguments: [String: Any], silent: Bool = false,
+                 done: @escaping ([String: Any]) -> Void) {
+        let job = WorkItem(title: title, detail: "检查启动器 Java；首次使用时可能需要下载。")
+        if !silent { works.insert(job, at: 0) }
+        var input = arguments
+        input["command"] = command
+        input["root"] = preferences.gameRoot
+        input["source"] = preferences.downloadSource
+        input["threads"] = preferences.downloadThreads
+        input["clientID"] = preferences.microsoftClientID
+        if works.count > 150 {
+            works = works.enumerated().filter { $0.offset < 150 || $0.element.active }.map(\.element)
+        }
+
+        nativeTasks[job.id] = Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer { self.nativeTasks.removeValue(forKey: job.id) }
+            do {
+                let java = try await LightRuntime.shared.executable()
+                try Task.checkCancellation()
+                let process = try JavaBridge.start(java: java, input: input, event: { [weak self] event in
+                    Task { @MainActor in
+                        self?.handleBackendEvent(event, job: job, arguments: arguments, silent: silent)
                     }
-                }
-            }},completion:{[weak self] result in Task{@MainActor in guard let self else{return};self.processes.removeValue(forKey:job.id);self.launchJobs.removeValue(forKey:job.id);if command=="import"{self.packImporting=false};if command=="launch",let id=arguments["id"] as? String{self.social.finish(id);if let control=self.gameControls.removeValue(forKey:id){try? FileManager.default.removeItem(at:control)}};if command=="migrate"{self.migrating=false};if let i=self.works.firstIndex(where:{$0.id==job.id}){self.works[i].active=false;switch result{case .success:self.works[i].progress=1;case .failure:self.works[i].error=true}}
-                switch result{case .success(let object):done(object);case .failure(let error):self.errorMessage=error.localizedDescription;if command=="launch",let id=arguments["id"] as? String{self.running.remove(id)}}
-            }})
-            processes[job.id]=process
-            if command=="launch",let id=arguments["id"] as? String{launchJobs[job.id]=id}
-        }catch{if command=="import"{packImporting=false};if command=="migrate"{migrating=false};if let id=arguments["id"] as? String,command=="launch"{running.remove(id);gameControls.removeValue(forKey:id)};if let index=works.firstIndex(where:{$0.id==job.id}){works[index].active=false;works[index].error=true};errorMessage=error.localizedDescription}
+                }, completion: { [weak self] result in
+                    Task { @MainActor in
+                        self?.finishBackend(result, command: command, job: job, arguments: arguments, done: done)
+                    }
+                })
+                self.processes[job.id] = process
+                if command == "launch", let id = arguments["id"] as? String { self.launchJobs[job.id] = id }
+            } catch {
+                let error = Task.isCancelled ? CancellationError() : error
+                self.finishBackend(.failure(error), command: command, job: job, arguments: arguments, done: done)
+            }
+        }
+    }
+
+    private func handleBackendEvent(_ event: [String: Any], job: WorkItem, arguments: [String: Any], silent: Bool) {
+        let kind = event["event"] as? String
+        if kind == "accountUpdated", let updated = event["data"], let id = arguments["accountID"] as? String,
+           let bytes = try? JSONSerialization.data(withJSONObject: updated) {
+            try? KeychainStore.write(bytes, id: id)
+        }
+        if !silent, let message = event["message"] as? String {
+            if logLines.count > 400 { logLines.removeFirst(100) }
+            logLines.append(message)
+            if let i = works.firstIndex(where: { $0.id == job.id }) { works[i].detail = message }
+        }
+        if let progress = event["progress"] as? Double, let i = works.firstIndex(where: { $0.id == job.id }) {
+            works[i].progress = progress
+        }
+        if let code = event["deviceCode"] as? String {
+            deviceCode = code
+            verificationURL = event["url"] as? String
+        }
+        guard kind == "launched", let id = arguments["id"] as? String else { return }
+        running.insert(id)
+        if let game = games.first(where: { $0.id == id }) {
+            social.begin(game, name: displayName(game), id: arguments["historySessionID"] as? String ?? UUID().uuidString)
+        }
+        if let i = works.firstIndex(where: { $0.id == job.id }) { works[i].active = false }
+        toast("游戏已启动")
+        switch preferences.postLaunch {
+        case .keep: break
+        case .hide: NSApp.hide(nil)
+        case .quit:
+            flushPreferences()
+            NSApp.terminate(nil)
+        }
+    }
+
+    private func finishBackend(_ result: Result<[String: Any], Error>, command: String, job: WorkItem,
+                               arguments: [String: Any], done: ([String: Any]) -> Void) {
+        processes.removeValue(forKey: job.id)
+        launchJobs.removeValue(forKey: job.id)
+        if command == "import" { packImporting = false }
+        if command == "migrate" { migrating = false }
+        if command == "launch", let id = arguments["id"] as? String {
+            running.remove(id)
+            social.finish(id)
+            if let control = gameControls.removeValue(forKey: id) { try? FileManager.default.removeItem(at: control) }
+        }
+
+        let index = works.firstIndex(where: { $0.id == job.id })
+        if let index { works[index].active = false }
+        switch result {
+        case .success(let object):
+            if let index { works[index].progress = 1 }
+            done(object)
+        case .failure(let error) where error is CancellationError:
+            if let index { works[index].detail = "已取消" }
+        case .failure(let error):
+            if let index { works[index].error = true; works[index].detail = error.localizedDescription }
+            errorMessage = error.localizedDescription
+        }
     }
     func loadMods(_ game:GameInstance,force:Bool=false) {
         if modMetadata[game.id] != nil && !force{return}
@@ -247,7 +317,7 @@ import UniformTypeIdentifiers
 }
 
 enum KeychainStore {
-    static let service="net.morben.shenggan.accounts"
+    static let service="net.morben.shenggan.accounts.light"
     private static let lock=NSRecursiveLock()
     private static var cache:[String:Data]=[:]
     static var remembersSession:Bool{UserDefaults.standard.object(forKey:"harbor.rememberCredentials") as? Bool ?? true}
@@ -270,17 +340,14 @@ enum KeychainStore {
 }
 
 enum JavaBridge {
-    static func start(input:[String:Any],event:@escaping([String:Any])->Void,completion:@escaping(Result<[String:Any],Error>)->Void)throws->Process {
-        let bundled=NativePaths.resources.appendingPathComponent("Runtime/bin/java").path
-        let java=FileManager.default.isExecutableFile(atPath:bundled) ? bundled:"/Library/Java/JavaVirtualMachines/liberica-jdk-21.jdk/Contents/Home/bin/java"
-        guard FileManager.default.isExecutableFile(atPath:java) else{throw NSError(domain:"Java",code:1,userInfo:[NSLocalizedDescriptionKey:"未找到 Java 21。请在设置中选择运行时。"])}
+    static func start(java:URL,input:[String:Any],event:@escaping([String:Any])->Void,completion:@escaping(Result<[String:Any],Error>)->Void)throws->Process {
         let resources=NativePaths.resources
-        let process=Process();process.executableURL=URL(fileURLWithPath:java)
+        let process=Process();process.executableURL=java
         let fx=resources.appendingPathComponent("javafx").path+"/*"
         process.arguments=["-Xms32m","-Xmx384m","-Dfile.encoding=UTF-8","-Djava.awt.headless=true","-Dshenggan.headless=true","-Dhmcl.dir="+NativePaths.root.path,"-cp",resources.appendingPathComponent("Backend.jar").path+":"+resources.appendingPathComponent("HMCLCore.jar").path+":"+fx,"net.morben.shenggan.NativeBridge"]
         if input["command"] as? String == "launch" {
             process.executableURL = URL(fileURLWithPath: "/usr/bin/nohup")
-            process.arguments = [java] + (process.arguments ?? [])
+            process.arguments = [java.path] + (process.arguments ?? [])
         }
         let data = try JSONSerialization.data(withJSONObject: input)
         let stdin = Pipe(), stdout = Pipe()
@@ -316,7 +383,7 @@ enum JavaBridge {
             }
         }
         do {
-            try stdin.fileHandleForWriting.write(contentsOf: data + Data([10]))
+            try stdin.fileHandleForWriting.harborWrite(contentsOf: data + Data([10]))
             try stdin.fileHandleForWriting.close()
         } catch {
             try? stdin.fileHandleForWriting.close()

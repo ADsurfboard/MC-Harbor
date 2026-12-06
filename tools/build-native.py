@@ -1,22 +1,87 @@
-"""Build the Intel compatibility edition, targeting macOS 12 and later."""
-from pathlib import Path
-import os, subprocess
+"""Build the universal MC Harbor Light application."""
 
-root=Path(__file__).resolve().parent.parent
-build=root/'build';build.mkdir(exist_ok=True)
-deps=build/'intel-deps'
-homes=list((deps/'jre-extract').glob('*/Contents/Home'))
-runtime=Path(os.environ['HARBOR_RUNTIME_HOME']) if os.environ.get('HARBOR_RUNTIME_HOME') else (homes[0] if len(homes)==1 else None)
-fx=Path(os.environ.get('HMCL_FX_DIR',str(deps)))
-if runtime is None or not (runtime/'bin/java').is_file():raise SystemExit('Run python3 tools/setup-intel-deps.py first, or set HARBOR_RUNTIME_HOME to an Intel Java 21 runtime.')
-arch=subprocess.check_output(['/usr/bin/lipo','-archs',str(runtime/'bin/java')],text=True).split()
-if 'x86_64' not in arch:raise SystemExit('The bundled Java runtime must support Intel x86_64.')
-if len(list(fx.glob('javafx-*-21.0.8-mac.jar')))!=3:raise SystemExit('Run tools/setup-intel-deps.py to obtain the three Intel OpenJFX JARs.')
-bank=build/'Interface.soundbank'
-if not bank.is_file() and os.environ.get('HARBOR_TEST_WITHOUT_SFX')!='1':
-    if os.environ.get('JDS_WAV_DIR'):subprocess.run(['python3',str(root/'tools/make-soundbank.py')],check=True)
-    else:raise SystemExit('The licensed soundbank is required for a release; set JDS_WAV_DIR as described in BUILDING.md.')
-environment=dict(os.environ,HMCL_FX_DIR=str(fx),HARBOR_RUNTIME_HOME=str(runtime))
-subprocess.run(['swiftc','-swift-version','5','-O','-whole-module-optimization','-target','x86_64-apple-macos12.0',*[str(p) for p in sorted((root/'Sources').glob('*.swift'))],'-o',str(build/'MCHarbor')],check=True)
-subprocess.run(['python3',str(root/'tools/build-backend.py')],check=True,env=environment)
-subprocess.run(['python3',str(root/'tools/package-app.py')],check=True,env=environment)
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import urllib.request
+
+ROOT = Path(__file__).resolve().parents[1]
+BUILD = ROOT / "build"
+TARGETS = {
+    "x86_64": "x86_64-apple-macos10.15",
+    "arm64": "arm64-apple-macos11.0",
+}
+
+
+def javafx_dependencies():
+    folder = Path(os.environ.get("HMCL_FX_DIR", str(BUILD / "light-deps"))).resolve()
+    folder.mkdir(parents=True, exist_ok=True)
+    manifest = json.loads((ROOT / "tools/intel-deps.lock.json").read_text())
+    for asset in manifest:
+        name = asset["file"]
+        if not name.startswith("javafx-"):
+            continue
+        destination = folder / name
+
+        def verify(path):
+            return (path.is_file() and path.stat().st_size == asset["bytes"]
+                    and hashlib.sha256(path.read_bytes()).hexdigest() == asset["sha256"])
+
+        if verify(destination):
+            continue
+        if "HMCL_FX_DIR" in os.environ:
+            raise SystemExit(f"OpenJFX file is missing or incorrect in HMCL_FX_DIR: {name}")
+        print(f"Downloading {name}", flush=True)
+        temporary = destination.with_suffix(".partial")
+        try:
+            with urllib.request.urlopen(asset["source"], timeout=40) as response:
+                temporary.write_bytes(response.read(asset["bytes"] + 1))
+            if not verify(temporary):
+                raise SystemExit(f"OpenJFX checksum mismatch: {name}")
+            temporary.replace(destination)
+        finally:
+            temporary.unlink(missing_ok=True)
+    return folder
+
+
+def compile_slice(architecture):
+    target = TARGETS[architecture]
+    executable = BUILD / ("MCHarborLight-" + architecture)
+    shortcut = BUILD / ("InstanceShortcut-" + architecture)
+    sources = sorted((ROOT / "Sources").glob("*.swift"))
+    subprocess.run(["xcrun", "swiftc", "-swift-version", "5", "-Osize", "-whole-module-optimization",
+                    "-target", target, "-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks",
+                    "-Xlinker", "-weak_framework", "-Xlinker", "Translation",
+                    *map(str, sources), "-o", str(executable)], check=True)
+    subprocess.run(["xcrun", "swiftc", "-Osize", "-target", target,
+                    str(ROOT / "tools/InstanceShortcut.swift"), "-o", str(shortcut)], check=True)
+    subprocess.run(["/usr/bin/strip", "-x", str(executable)], check=True)
+    subprocess.run(["/usr/bin/strip", "-x", str(shortcut)], check=True)
+    print(f"Built {architecture} at {target}", flush=True)
+
+
+def main():
+    BUILD.mkdir(exist_ok=True)
+    bank = BUILD / "Interface.soundbank"
+    if not bank.is_file() and os.environ.get("HARBOR_TEST_WITHOUT_SFX") != "1":
+        if not os.environ.get("JDS_WAV_DIR"):
+            raise SystemExit("Provide the licensed sound source through JDS_WAV_DIR. See BUILDING.md.")
+        subprocess.run([sys.executable, str(ROOT / "tools/make-soundbank.py")], check=True)
+    environment = dict(os.environ, HMCL_FX_DIR=str(javafx_dependencies()))
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        slices = [workers.submit(compile_slice, architecture) for architecture in TARGETS]
+        subprocess.run([sys.executable, str(ROOT / "tools/build-backend.py")], env=environment, check=True)
+        for build in slices:
+            build.result()
+    for name in ("MCHarborLight", "InstanceShortcut"):
+        subprocess.run(["/usr/bin/lipo", "-create", *[str(BUILD / (name + "-" + a)) for a in TARGETS],
+                        "-output", str(BUILD / name)], check=True)
+    subprocess.run([sys.executable, str(ROOT / "tools/package-app.py")], env=environment, check=True)
+
+
+if __name__ == "__main__":
+    main()

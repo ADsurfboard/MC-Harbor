@@ -2,7 +2,6 @@ import AppKit
 import AVKit
 import ImageIO
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct LibraryWallpaper:Codable,Identifiable,Equatable,Sendable {
     let id:String
@@ -28,7 +27,7 @@ struct LibraryWallpaper:Codable,Identifiable,Equatable,Sendable {
     func rename(_ item:LibraryWallpaper,to name:String){let name=name.trimmingCharacters(in:.whitespacesAndNewlines);guard !name.isEmpty,name.count<=100,let index=items.firstIndex(where:{$0.id==item.id}) else{return};let old=items;items[index].name=name;do{try save()}catch{items=old;self.error=error.localizedDescription}}
     func remove(_ item:LibraryWallpaper){let old=items;items.removeAll{$0.id==item.id};do{try save();let url=URL(fileURLWithPath:item.path).standardizedFileURL;if item.owned,url.deletingLastPathComponent()==Self.directory.standardizedFileURL{try? FileManager.default.removeItem(at:url)}}catch{items=old;self.error=error.localizedDescription}}
     func choose(){
-        guard !busy else{return};let panel=NSOpenPanel();panel.allowedContentTypes=[.image,.movie];panel.allowsMultipleSelection=true;panel.prompt="导入壁纸"
+        guard !busy else{return};let panel=NSOpenPanel();panel.allowedFileTypes=["public.image","public.movie"];panel.allowsMultipleSelection=true;panel.prompt="导入壁纸"
         guard panel.runModal() == .OK else{return};let urls=panel.urls;busy=true;error=nil
         Task{defer{busy=false};var failures:[String]=[]
             for url in urls {do{let item=try await Self.copy(url);items.insert(item,at:0);do{try save()}catch{items.removeAll{$0.id==item.id};try? FileManager.default.removeItem(atPath:item.path);throw error}}catch{failures.append(url.lastPathComponent+"："+error.localizedDescription)}}
@@ -36,10 +35,29 @@ struct LibraryWallpaper:Codable,Identifiable,Equatable,Sendable {
         }
     }
     nonisolated static func copy(_ source:URL)async throws->LibraryWallpaper {
-        let values=try source.resourceValues(forKeys:[.isRegularFileKey,.fileSizeKey,.contentTypeKey]);guard values.isRegularFile==true,let size=values.fileSize,size>0,size<=4_000_000_000 else{throw FileTransactions.error("文件无效或超过 4 GB。")}
-        let kind:WallpaperKind
-        if values.contentType?.conforms(to:.movie)==true {guard !(try await AVURLAsset(url:source).loadTracks(withMediaType:.video)).isEmpty else{throw FileTransactions.error("视频中没有画面。")};kind = .video}
-        else {guard size<=100_000_000,let image=CGImageSourceCreateWithURL(source as CFURL,nil),CGImageSourceGetCount(image)>0 else{throw FileTransactions.error("无法读取这张图片。")};kind = .image}
+        let values = try source.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+        guard values.isRegularFile == true, let size = values.fileSize, size > 0, size <= 4_000_000_000 else {
+            throw FileTransactions.error("文件无效或超过 4 GB。")
+        }
+        let kind: WallpaperKind
+        if size <= 100_000_000,
+           let image = CGImageSourceCreateWithURL(source as CFURL, nil),
+           CGImageSourceGetCount(image) > 0 {
+            kind = .image
+        } else {
+            let asset = AVURLAsset(url: source)
+            if #available(macOS 12, *) {
+                guard try await !asset.loadTracks(withMediaType: .video).isEmpty else {
+                    throw FileTransactions.error("无法读取壁纸或视频中没有画面。")
+                }
+            } else {
+                let tracks = await Task.detached { asset.tracks(withMediaType: .video) }.value
+                guard !tracks.isEmpty else {
+                    throw FileTransactions.error("无法读取壁纸或视频中没有画面。")
+                }
+            }
+            kind = .video
+        }
         let folder=NativePaths.root.appendingPathComponent("wallpapers",isDirectory:true);try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
         let available=(try? folder.resourceValues(forKeys:[.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage) ?? Int64.max
         guard available>Int64(size)+100_000_000 else{throw FileTransactions.error("磁盘空间不足，请先释放空间。")}
@@ -105,25 +123,25 @@ private struct WallpaperThumbnail: View {
                 if let image {
                     Image(nsImage: image).resizable().scaledToFill()
                 } else {
-                    Image(systemName: "photo").foregroundStyle(.secondary)
+                    HarborSymbol(systemName: "photo").foregroundColor(.secondary)
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
             .clipped()
-            .overlay(alignment: .bottomTrailing) {
+            .harborOverlay(alignment: .bottomTrailing) {
                 if item.kind == .video {
-                    Image(systemName: "video.fill")
+                    HarborSymbol(systemName: "video.fill")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundColor(.white)
                         .padding(7)
-                        .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+                        .harborFill(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
                         .padding(7)
                 }
             }
         }
         .frame(height: 102)
         .clipShape(RoundedRectangle(cornerRadius: 12))
-        .task(id: item.path) {
+        .harborTask(id: item.path) {
             let result = await WallpaperThumbnails.presentation(item, pixels: 384)
             if !Task.isCancelled { image = result }
         }
@@ -133,8 +151,8 @@ private struct WallpaperThumbnail: View {
 
 struct WallpaperLibraryPanel: View {
     @ObservedObject var model: LauncherModel
-    @Environment(\.scenePhase) private var phase
-    @StateObject private var library: WallpaperLibrary
+    @Environment(\.harborAppPhase) private var phase
+    @HarborOwnedObject private var library: WallpaperLibrary
     @State private var selected: String?
     @State private var name = ""
     @State private var preview: NSImage?
@@ -143,7 +161,7 @@ struct WallpaperLibraryPanel: View {
 
     init(model: LauncherModel) {
         self.model = model
-        _library = StateObject(wrappedValue: WallpaperLibrary(current: model.preferences.wallpaper))
+        _library = HarborOwnedObject(wrappedValue: WallpaperLibrary(current: model.preferences.wallpaper))
     }
 
     private var current: LibraryWallpaper? { library.items.first { $0.id == selected } }
@@ -153,12 +171,12 @@ struct WallpaperLibraryPanel: View {
             HStack(spacing: 10) {
                 Text("壁纸库").font(.system(size: 27, weight: .semibold))
                 Spacer()
-                if library.busy { HarborActivityIndicator().controlSize(.small) }
+                if library.busy { HarborActivityIndicator().harborControlSize(.small) }
                 Button("导入图片或视频…") { library.choose() }
                     .buttonStyle(HarborButtonStyle()).disabled(library.busy)
                 Button { model.modal = nil } label: { HarborSymbol(systemName: "xmark") }
                     .buttonStyle(HarborButtonStyle())
-                    .accessibilityLabel("关闭壁纸库")
+                    .harborAXLabel("关闭壁纸库")
             }
             GeometryReader { geometry in
                 HStack(alignment: .top, spacing: 20) {
@@ -168,13 +186,13 @@ struct WallpaperLibraryPanel: View {
                 }
             }
             if let error = library.error {
-                Text(error).font(.system(size: 12)).harborSecondaryText().textSelection(.enabled).lineLimit(3)
+                Text(error).font(.system(size: 12)).harborSecondaryText().harborCopyable().lineLimit(3)
             }
         }
         .padding(25)
         .onAppear { select(library.items.first { $0.path == model.preferences.wallpaper.filePath } ?? library.items.first) }
         .onDisappear { stopPreview() }
-        .task(id: selected) {
+        .harborTask(id: selected) {
             guard let current, current.kind == .image else { return }
             let result = await WallpaperThumbnails.presentation(current, pixels: 1120)
             if !Task.isCancelled && selected == current.id { preview = result }
@@ -185,10 +203,10 @@ struct WallpaperLibraryPanel: View {
         .harborOnChange(of: library.items.count) { _, _ in
             if current == nil { select(library.items.first) }
         }
-        .alert("从壁纸库移除？", isPresented: $removing) {
-            Button("取消", role: .cancel) {}
-            Button("移除", role: .destructive) { removeSelection() }
-        } message: { Text("导入的副本将被移除，原始文件保留。") }
+        .alert(isPresented: $removing) {
+            Alert(title: Text("从壁纸库移除？"), message: Text("导入的副本将被移除，原始文件保留。"),
+                  primaryButton: .destructive(Text("移除"), action: removeSelection), secondaryButton: .cancel())
+        }
     }
 
     private var catalog: some View {
@@ -196,7 +214,7 @@ struct WallpaperLibraryPanel: View {
             if library.items.isEmpty {
                 HarborEmptyView("壁纸库为空", systemImage: "photo.on.rectangle")
             } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 144), spacing: 12)], spacing: 12) {
+                HarborTiles(minimum:144,gap:12,spacing:12) {
                     ForEach(library.items) { item in card(item) }
                 }
                 .padding(.horizontal, 2)
@@ -216,19 +234,19 @@ struct WallpaperLibraryPanel: View {
                 HStack(spacing: 5) {
                     Text(item.name).lineLimit(1).truncationMode(.tail).layoutPriority(1)
                     Spacer(minLength: 0)
-                    if applied { Image(systemName: "checkmark.circle.fill").foregroundStyle(model.controlTint) }
+                    if applied { HarborSymbol(systemName: "checkmark.circle.fill").foregroundColor(model.controlTint) }
                 }
                 .font(.system(size: 12))
                 .padding(.horizontal, 3)
             }
             .padding(7)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(selected == item.id ? model.themeColor.opacity(0.18) : Color.primary.opacity(0.035), in: shape)
+            .harborFill(selected == item.id ? model.themeColor.opacity(0.18) : Color.primary.opacity(0.035), in: shape)
             .clipShape(shape)
             .contentShape(shape)
         }
         .buttonStyle(HarborPressButtonStyle(pressedScale: 0.98, pressedOffset: 0))
-        .help(item.name)
+        .harborHelp(item.name)
     }
 
     private var detail: some View {
@@ -247,8 +265,8 @@ struct WallpaperLibraryPanel: View {
                     .aspectRatio(16.0 / 10.0, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                     HStack {
-                        TextField("壁纸名称", text: $name).textFieldStyle(.roundedBorder)
-                            .onSubmit { library.rename(item, to: name) }
+                        TextField("壁纸名称", text: $name, onCommit: { library.rename(item, to: name) })
+                            .textFieldStyle(.roundedBorder)
                         Button("保存") { library.rename(item, to: name) }
                             .buttonStyle(HarborButtonStyle())
                             .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

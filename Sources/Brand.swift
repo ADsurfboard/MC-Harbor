@@ -1,9 +1,12 @@
 import SwiftUI
 
 enum HarborBrand {
-    static let name = "MC Harbor"
-    static let shortName = "MC Harbor"
-    static let version = "1.7.0"
+    static let name = "MC Harbor Light"
+    static let shortName = "MC Harbor Light"
+    static let version = "0.1.0"
+    static let bundleIdentifier = "net.morben.shenggan.launcher.light"
+    static let shortcutScheme = "mcharbor-light"
+    static let releaseURL = URL(string: "https://github.com/ADsurfboard/MC-Harbor/releases/tag/light-v0.1.0")!
     static let authorURL=URL(string:"https://github.com/ADsurfboard")!
     static let issuesURL=URL(string:"https://github.com/ADsurfboard/MC-Harbor/issues/new/choose")!
     static let bilibiliURL=URL(string:"https://space.bilibili.com/1628767816")!
@@ -16,11 +19,11 @@ struct HarborMonogram: View {
     var body: some View {
         let dark = darkInk ?? (scheme == .light)
         ZStack {
-            FoldedHBody().fill(LinearGradient(colors:[Color(white:dark ? 0.06:0.98),Color(white:dark ? 0.12:0.91)],startPoint:.top,endPoint:.bottomTrailing))
+            FoldedHBody().fill(LinearGradient(gradient:Gradient(colors:[Color(white:dark ? 0.06:0.98),Color(white:dark ? 0.12:0.91)]),startPoint:.top,endPoint:.bottomTrailing))
             FoldedHTop().fill(Color(white:dark ? 0.20:0.995))
-            FoldedHUnderfold().fill(LinearGradient(colors:[Color(white:dark ? 0.02:0.70),Color(white:dark ? 0.16:0.93)],startPoint:.topLeading,endPoint:.bottomTrailing))
-            FoldedHLeft().fill(LinearGradient(colors:[Color(white:dark ? 0.10:1),Color(white:dark ? 0.04:0.96)],startPoint:.topLeading,endPoint:.bottomTrailing))
-        }.aspectRatio(0.87,contentMode:.fit).accessibilityHidden(true)
+            FoldedHUnderfold().fill(LinearGradient(gradient:Gradient(colors:[Color(white:dark ? 0.02:0.70),Color(white:dark ? 0.16:0.93)]),startPoint:.topLeading,endPoint:.bottomTrailing))
+            FoldedHLeft().fill(LinearGradient(gradient:Gradient(colors:[Color(white:dark ? 0.10:1),Color(white:dark ? 0.04:0.96)]),startPoint:.topLeading,endPoint:.bottomTrailing))
+        }.aspectRatio(0.87,contentMode:.fit).accessibility(hidden:true)
     }
 }
 private struct FoldedHLeft:Shape {

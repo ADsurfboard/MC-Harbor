@@ -8,22 +8,31 @@ struct HarborWallpaperView: View {
     let appearance: HarborAppearance
     let pauseWhenInactive: Bool
     var animationEnabled:Bool=true
+    @State private var videoPoster: NSImage?
+    @State private var posterPath: String?
 
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.harborReduceMotion) private var customReduceMotion
     private var reduceMotion: Bool { systemReduceMotion || customReduceMotion }
-    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.harborAppPhase) private var scenePhase
+
+    private var lowPower: Bool {
+        if #available(macOS 12, *) { return ProcessInfo.processInfo.isLowPowerModeEnabled }
+        return false
+    }
 
     private var isAnimating: Bool {
         animationEnabled && !reduceMotion
-            && !ProcessInfo.processInfo.isLowPowerModeEnabled
+            && !lowPower
             && (!pauseWhenInactive || scenePhase == .active)
     }
 
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                AdjustableBackdropBlur(radius: settings.backdropBlur)
+                if settings.backdropBlur > 0.05 {
+                    AdjustableBackdropBlur(radius: settings.backdropBlur)
+                }
 
                 matteBackdrop
                     .opacity(1 - clampedTransparency)
@@ -31,10 +40,7 @@ struct HarborWallpaperView: View {
                 ZStack {
                     switch settings.kind {
                     case .harbor:
-                        HarborAmbientWallpaper(
-                            appearance: appearance,
-                            isAnimating: isAnimating
-                        )
+                        HarborAmbientWallpaper(appearance: appearance)
                     case .image:
                         staticWallpaper
                     case .video:
@@ -45,14 +51,23 @@ struct HarborWallpaperView: View {
                         .opacity(settings.dimming)
                 }
                 .scaleEffect(1 + min(settings.blur, 18) / 420)
-                .blur(radius: settings.blur)
+                .blur(radius: settings.kind == .harbor ? 0 : settings.blur)
                 .opacity(wallpaperOpacity)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
             .clipped()
         }
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
+        .edgesIgnoringSafeArea(.all)
+        .accessibility(hidden:true)
+        .harborTask(id: staticVideoPath) {
+            videoPoster = nil
+            posterPath = nil
+            guard let path = staticVideoPath else { return }
+            let item = LibraryWallpaper(id: path, name: "", path: path, kind: .video, owned: false)
+            guard let poster = await WallpaperThumbnails.presentation(item, pixels: 1440), !Task.isCancelled else { return }
+            posterPath = path
+            videoPoster = poster
+        }
     }
 
     @ViewBuilder
@@ -62,30 +77,30 @@ struct HarborWallpaperView: View {
             Image(nsImage: image)
                 .resizable()
                 .scaledToFill()
-                .ignoresSafeArea()
+                .edgesIgnoringSafeArea(.all)
         } else {
-            HarborAmbientWallpaper(
-                appearance: appearance,
-                isAnimating: isAnimating
-            )
+            HarborAmbientWallpaper(appearance: appearance)
         }
     }
 
     @ViewBuilder
     private var videoWallpaper: some View {
-        if let path = settings.filePath,
+        if animationEnabled, let path = settings.filePath,
            FileManager.default.fileExists(atPath: path) {
             LoopingVideoView(
                 url: URL(fileURLWithPath: path),
                 isPlaying: isAnimating
             )
-            .ignoresSafeArea()
+            .edgesIgnoringSafeArea(.all)
+        } else if let videoPoster, posterPath == settings.filePath {
+            Image(nsImage: videoPoster).resizable().scaledToFill().edgesIgnoringSafeArea(.all)
         } else {
-            HarborAmbientWallpaper(
-                appearance: appearance,
-                isAnimating: isAnimating
-            )
+            HarborAmbientWallpaper(appearance: appearance)
         }
+    }
+
+    private var staticVideoPath: String? {
+        settings.kind == .video && !animationEnabled ? settings.filePath : nil
     }
 
     private var overlayColor: Color {
@@ -171,117 +186,14 @@ final class BackdropBlurHostView: NSVisualEffectView {
 
 struct HarborAmbientWallpaper: View {
     let appearance: HarborAppearance
-    let isAnimating: Bool
-    @State private var drifting = false
 
     var body: some View {
-        GeometryReader { geometry in
-            ZStack {
-                baseGradient
-
-                Circle()
-                    .fill(HarborPalette.seaGlass.opacity(appearance == .light ? 0.08 : 0.12))
-                    .frame(width: geometry.size.width * 0.72)
-                    .blur(radius: 118)
-                    .drawingGroup(opaque: false, colorMode: .linear)
-                    .offset(
-                        x: drifting
-                            ? geometry.size.width * 0.12
-                            : -geometry.size.width * 0.12,
-                        y: -geometry.size.height * 0.31
-                    )
-
-                Circle()
-                    .fill(HarborPalette.oxide.opacity(appearance == .light ? 0.07 : 0.1))
-                    .frame(width: geometry.size.width * 0.5)
-                    .blur(radius: 132)
-                    .drawingGroup(opaque: false, colorMode: .linear)
-                    .offset(
-                        x: geometry.size.width * 0.28,
-                        y: drifting
-                            ? geometry.size.height * 0.15
-                            : -geometry.size.height * 0.15
-                    )
-
-                HarborWakeShape(phase: 0)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                HarborPalette.seaGlass.opacity(0.015),
-                                HarborPalette.oxide.opacity(0.045),
-                                Color.clear
-                            ],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                    )
-                    .frame(height: geometry.size.height * 0.36)
-                    .offset(y: geometry.size.height * 0.31)
-            }
-        }
-        .onAppear { updateAnimation(isAnimating) }
-        .harborOnChange(of: isAnimating) { _, active in
-            updateAnimation(active)
-        }
-    }
-
-    private var baseGradient: some View {
         LinearGradient(
-            colors: appearance == .light
-                ? [
-                    Color.white.opacity(0.34),
-                    Color(hex: 0xB7CED0).opacity(0.22),
-                    Color(hex: 0xE8E2D9).opacity(0.2)
-                ]
-                : [
-                    Color(hex: 0x071014).opacity(appearance == .ultraClear ? 0.1 : 0.28),
-                    Color(hex: 0x10252C).opacity(appearance == .ultraClear ? 0.08 : 0.24),
-                    Color(hex: 0x1E2830).opacity(appearance == .ultraClear ? 0.07 : 0.2)
-                ],
+            colors: appearance.isLight
+                ? [Color(hex: 0xF4F6F7), Color(hex: 0xE6EEF0), Color(hex: 0xEBE9E4)]
+                : [Color(hex: 0x1E262D), Color(hex: 0x152124), Color(hex: 0x211F27)],
             startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
-    }
-
-    private func updateAnimation(_ active: Bool) {
-        if active {
-            withAnimation(
-                .easeInOut(duration: 22)
-                    .repeatForever(autoreverses: true)
-            ) {
-                drifting = true
-            }
-        } else {
-            withAnimation(.easeOut(duration: 0.25)) {
-                drifting = false
-            }
-        }
-    }
-}
-
-struct HarborWakeShape: Shape {
-    var phase: TimeInterval
-
-    var animatableData: Double {
-        get { phase }
-        set { phase = newValue }
-    }
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let midpoint = rect.midY
-        path.move(to: CGPoint(x: rect.minX, y: midpoint))
-        let steps = 48
-        for index in 0...steps {
-            let progress = CGFloat(index) / CGFloat(steps)
-            let x = rect.minX + rect.width * progress
-            let wave = sin(progress * .pi * 3 + phase * 0.12) * rect.height * 0.11
-            path.addLine(to: CGPoint(x: x, y: midpoint + wave))
-        }
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
-        path.closeSubpath()
-        return path
+            endPoint: .bottomTrailing)
     }
 }
 
