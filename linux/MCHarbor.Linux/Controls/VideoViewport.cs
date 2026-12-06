@@ -23,6 +23,8 @@ public sealed class VideoViewport : OpenGlControlBase
     private string? _path;
     private bool _loop, _paused;
     private GlFrameSampler? _sampler;
+    private SoftwareVideoFrame? _softwareFrame;
+    internal bool UsesSoftwareVideo { get; private set; }
     private bool _samplingFailed;
     private long _lastSample;
     private int _samplePending;
@@ -65,14 +67,18 @@ public sealed class VideoViewport : OpenGlControlBase
             _colorMask = Marshal.GetDelegateForFunctionPointer<ColorMask>(gl.GetProcAddress("glColorMask"));
             _pixelStore = Marshal.GetDelegateForFunctionPointer<PixelStore>(gl.GetProcAddress("glPixelStorei"));
             ResetDrawingState(gl);
+            UsesSoftwareVideo = Environment.GetEnvironmentVariable("LIBGL_ALWAYS_SOFTWARE") == "1"
+                || new[] { "llvmpipe", "softpipe", "SVGA3D" }.Any(name => gl.Renderer?.Contains(name, StringComparison.OrdinalIgnoreCase) == true);
             Trace("creating player"); _handle = LibMpv.Create(true); Trace("player created"); _getProc = (_, name) => gl.GetProcAddress(name);
-            var api = Marshal.StringToCoTaskMemUTF8("opengl");
+            var api = Marshal.StringToCoTaskMemUTF8(UsesSoftwareVideo ? "sw" : "opengl");
             var init = Marshal.AllocHGlobal(Marshal.SizeOf<LibMpv.OpenGlInit>());
             try
             {
                 Marshal.StructureToPtr(new LibMpv.OpenGlInit { GetProcAddress = Marshal.GetFunctionPointerForDelegate(_getProc) }, init, false);
                 Trace("creating GL render context: " + gl.Renderer + " / " + gl.Version);
-                LibMpv.Check(LibMpv.mpv_render_context_create(out _context, _handle, [new(1, api), new(2, init), new(0, IntPtr.Zero)]));
+                LibMpv.Check(LibMpv.mpv_render_context_create(out _context, _handle, UsesSoftwareVideo
+                    ? [new(1, api), new(0, IntPtr.Zero)] : [new(1, api), new(2, init), new(0, IntPtr.Zero)]));
+                Trace(UsesSoftwareVideo ? "using bounded software video conversion" : "using GPU video conversion");
                 Trace("GL render context created");
             }
             finally { Marshal.FreeCoTaskMem(api); Marshal.FreeHGlobal(init); }
@@ -97,7 +103,10 @@ public sealed class VideoViewport : OpenGlControlBase
             ResetDrawingState(gl);
             LibMpv.mpv_render_context_update(_context);
             Marshal.WriteInt32(flip, 1); Marshal.WriteInt32(flip, 4, 0);
-            LibMpv.Check(LibMpv.mpv_render_context_render(_context, [new(3, target), new(4, flip), new(12, IntPtr.Add(flip, 4)), new(0, IntPtr.Zero)]));
+            if (UsesSoftwareVideo)
+                (_softwareFrame ??= new SoftwareVideoFrame(gl)).Render(_context, framebuffer, Math.Max(1, (int)(Bounds.Width * scale)), Math.Max(1, (int)(Bounds.Height * scale)));
+            else
+                LibMpv.Check(LibMpv.mpv_render_context_render(_context, [new(3, target), new(4, flip), new(12, IntPtr.Add(flip, 4)), new(0, IntPtr.Zero)]));
             if (_renderCount <= 2) Trace("rendered frame " + _renderCount);
             if (BackdropFrame is not null && !_paused && !_samplingFailed && Volatile.Read(ref _samplePending) == 0
                 && System.Diagnostics.Stopwatch.GetElapsedTime(_lastSample).TotalMilliseconds >= 160)
@@ -146,6 +155,7 @@ public sealed class VideoViewport : OpenGlControlBase
     protected override void OnOpenGlDeinit(GlInterface gl) => Release();
     private void Release()
     {
+        _softwareFrame?.Dispose(); _softwareFrame = null;
         _sampler?.Dispose(); _sampler = null; _samplingFailed = false;
         if (_context != IntPtr.Zero) { Trace("freeing GL context"); LibMpv.mpv_render_context_set_update_callback(_context, null, IntPtr.Zero); LibMpv.mpv_render_context_free(_context); _context = IntPtr.Zero; Trace("GL context freed"); }
         if (_handle != IntPtr.Zero) { Trace("destroying player"); LibMpv.mpv_terminate_destroy(_handle); _handle = IntPtr.Zero; Trace("player destroyed"); }
