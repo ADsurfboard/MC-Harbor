@@ -11,6 +11,9 @@ namespace MCHarbor.Linux.Controls;
 
 public sealed class VideoViewport : OpenGlControlBase
 {
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    private delegate void ColorMask(byte red, byte green, byte blue, byte alpha);
+    private ColorMask? _colorMask;
     private IntPtr _handle, _context;
     private LibMpv.GetProc? _getProc;
     private LibMpv.Updated? _updated;
@@ -56,6 +59,8 @@ public sealed class VideoViewport : OpenGlControlBase
     {
         try
         {
+            _colorMask = Marshal.GetDelegateForFunctionPointer<ColorMask>(gl.GetProcAddress("glColorMask"));
+            ResetDrawingState(gl);
             Trace("creating player"); _handle = LibMpv.Create(true); Trace("player created"); _getProc = (_, name) => gl.GetProcAddress(name);
             var api = Marshal.StringToCoTaskMemUTF8("opengl");
             var init = Marshal.AllocHGlobal(Marshal.SizeOf<LibMpv.OpenGlInit>());
@@ -83,6 +88,9 @@ public sealed class VideoViewport : OpenGlControlBase
             Marshal.StructureToPtr(new LibMpv.Framebuffer { Fbo = framebuffer, Width = Math.Max(1, (int)(Bounds.Width * scale)), Height = Math.Max(1, (int)(Bounds.Height * scale)) }, target, false);
             if (++_renderCount <= 2) Trace("rendering frame " + _renderCount);
             LibMpv.DrainVideoEvents(_handle);
+            // The shared compositor may leave stencil/scissor or color writes masked.
+            // libmpv requires standard GL drawing state on entry (render_gl.h).
+            ResetDrawingState(gl);
             Marshal.WriteInt32(flip, 1); Marshal.WriteInt32(flip, 4, 0);
             LibMpv.Check(LibMpv.mpv_render_context_render(_context, [new(3, target), new(4, flip), new(12, IntPtr.Add(flip, 4)), new(0, IntPtr.Zero)]));
             if (_renderCount <= 2) Trace("rendered frame " + _renderCount);
@@ -116,6 +124,11 @@ public sealed class VideoViewport : OpenGlControlBase
         }
         catch (Exception error) { LastPlaybackError = error.Message; Release(); Dispatcher.UIThread.Post(() => PlaybackError?.Invoke(error.Message)); }
         finally { Marshal.FreeHGlobal(target); Marshal.FreeHGlobal(flip); }
+    }
+    private void ResetDrawingState(GlInterface gl)
+    {
+        gl.Disable(0x0C11); gl.Disable(0x0BE2); gl.Disable(0x0B71); gl.Disable(0x0B90);
+        gl.DepthMask(1); _colorMask?.Invoke(1, 1, 1, 1);
     }
     protected override void OnOpenGlDeinit(GlInterface gl) => Release();
     private void Release()
