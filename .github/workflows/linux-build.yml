@@ -150,6 +150,7 @@ jobs:
             --notes-file docs/RELEASE_LINUX_PREVIEW.md
   debian:
     name: Debian ${{ matrix.release }} installation
+    if: ${{ !cancelled() }}
     needs: linux
     runs-on: ubuntu-24.04
     strategy:

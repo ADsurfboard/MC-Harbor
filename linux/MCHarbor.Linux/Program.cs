@@ -57,7 +57,7 @@ internal static class Program
         // Avalonia's default GLX blacklist otherwise silently disables GL controls.
         .With(new X11PlatformOptions
         {
-            RenderingMode = [X11RenderingMode.Egl, X11RenderingMode.Glx, X11RenderingMode.Software],
+            RenderingMode = [X11RenderingMode.Glx, X11RenderingMode.Egl, X11RenderingMode.Software],
             GlxRendererBlacklist = []
         })
         .WithInterFont().With(App.FontOptions).LogToTrace();

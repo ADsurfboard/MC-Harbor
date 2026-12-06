@@ -42,7 +42,7 @@ internal static class LibMpv
         {
             var diagnostic = Program.Arguments.Contains("--smoke-test");
             mpv_set_option_string(handle, "terminal", diagnostic ? "yes" : "no"); mpv_set_option_string(handle, "config", "no");
-            if (diagnostic) mpv_set_option_string(handle, "msg-level", "all=warn,cplayer=info,vo=debug");
+            if (diagnostic) mpv_set_option_string(handle, "msg-level", "all=warn,cplayer=info,vo=debug,libmpv_render=debug");
             mpv_set_option_string(handle, "vo", video ? "libmpv" : "null");
             if (!video) mpv_set_option_string(handle, "vid", "no");
             else mpv_set_option_string(handle, "aid", "no");

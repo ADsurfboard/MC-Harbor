@@ -71,7 +71,7 @@ public sealed class VideoViewport : OpenGlControlBase
             try
             {
                 Marshal.StructureToPtr(new LibMpv.OpenGlInit { GetProcAddress = Marshal.GetFunctionPointerForDelegate(_getProc) }, init, false);
-                Trace("creating GL render context");
+                Trace("creating GL render context: " + gl.Renderer + " / " + gl.Version);
                 LibMpv.Check(LibMpv.mpv_render_context_create(out _context, _handle, [new(1, api), new(2, init), new(0, IntPtr.Zero)]));
                 Trace("GL render context created");
             }
@@ -90,7 +90,7 @@ public sealed class VideoViewport : OpenGlControlBase
         try
         {
             Marshal.StructureToPtr(new LibMpv.Framebuffer { Fbo = framebuffer, Width = Math.Max(1, (int)(Bounds.Width * scale)), Height = Math.Max(1, (int)(Bounds.Height * scale)) }, target, false);
-            if (++_renderCount <= 2) Trace("rendering frame " + _renderCount);
+            if (++_renderCount <= 2) Trace("rendering frame " + _renderCount + " into FBO " + framebuffer);
             LibMpv.DrainVideoEvents(_handle);
             // The shared compositor may leave stencil/scissor or color writes masked.
             // libmpv requires standard GL drawing state on entry (render_gl.h).
