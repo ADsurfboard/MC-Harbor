@@ -71,12 +71,14 @@ jobs:
           python3 tools/build-backend-common.py
           python3 tools/check-backend-common.py --java build/linux-x64/Runtime/bin/java --javafx build/linux-x64/javafx
           python3 tools/check-java-fixtures.py --jdk "$JAVA_HOME"
-      - name: Render production pages and exercise Mac layout
-        run: dotnet run --project tests/linux-ui-checks/LinuxUiChecks.csproj
-      - name: Build Linux self-contained CI artifact
+      - name: Validate the published native window and media
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash tools/build-linux.sh --test --appimage --deb --check-native
+        run: bash tools/build-linux.sh --test --appimage --check-native --directory-only
+      - name: Render production pages and exercise Mac layout
+        run: dotnet run --project tests/linux-ui-checks/LinuxUiChecks.csproj
+      - name: Build Linux self-contained CI artifacts
+        run: python3 tools/package-linux.py --test --appimage --deb
       - name: Inspect Debian installer with native dpkg
         run: |
           dpkg-deb --info build/mc-harbor_1.7.1~linux3_amd64.deb
@@ -90,6 +92,8 @@ jobs:
         run: |
           xvfb-run -a python3 tools/check-linux-native.py --archive build/MC-Harbor-Linux-x64-ci.tar.gz
           xvfb-run -a python3 tools/check-linux-native.py --appimage build/MC-Harbor-Linux-x64.AppImage
+      - name: Verify the committed source stayed unchanged
+        run: git diff --exit-code
       - uses: actions/upload-artifact@v4
         if: always()
         with:

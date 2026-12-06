@@ -56,10 +56,10 @@ def main():
         if not args.appimage:
             python = str(app / "Translation/Python/bin/python3")
             packages = data / "packages"
-            subprocess.run([python, "-I", "-m", "pip", "--isolated", "--disable-pip-version-check", "install", "--no-index", "--only-binary=:all:", "--require-hashes",
+            subprocess.run([python, "-IB", "-m", "pip", "--isolated", "--disable-pip-version-check", "install", "--no-index", "--only-binary=:all:", "--require-hashes",
                             "--find-links", str(app / "Translation/wheels"), "--target", str(packages), "-r", str(app / "Translation/requirements-linux.txt")], check=True, timeout=120)
             code = "import sys;sys.path.insert(0,sys.argv[1]);import numpy,ctranslate2,sentencepiece,yaml;print(ctranslate2.get_supported_compute_types('cpu'))"
-            subprocess.run([python, "-I", "-c", code, str(packages)], check=True, timeout=30)
+            subprocess.run([python, "-IB", "-c", code, str(packages)], check=True, timeout=30)
         print("Published Linux media, activation and runtime checks passed.")
 
 if __name__ == "__main__": main()

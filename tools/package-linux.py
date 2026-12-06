@@ -60,6 +60,7 @@ def main():
     parser.add_argument("--appimage", action="store_true", help="Use the checksum-pinned tool prepared by setup-linux-deps.py")
     parser.add_argument("--deb", action="store_true", help="Also build the graphical Debian 12/13 amd64 installer")
     parser.add_argument("--check-native", action="store_true", help="Validate the published directory under Xvfb before compressing artifacts")
+    parser.add_argument("--directory-only", action="store_true", help="Prepare and optionally validate the publish directory without compressing artifacts")
     args = parser.parse_args()
     if args.appimage:
         record = json.loads((ROOT / "tools/linux-deps.lock.json").read_text(encoding="utf-8"))["appimagetool"]
@@ -117,6 +118,11 @@ def main():
     if args.check_native:
         if os.name == "nt": raise SystemExit("Native package validation requires Linux.")
         subprocess.run(["xvfb-run", "-a", sys.executable, str(ROOT / "tools/check-linux-native.py"), "--directory", str(payload)], check=True)
+        checked = {path.relative_to(payload).as_posix(): digest(path) for path in sorted(payload.rglob("*")) if path.is_file() and path.name != "payload-sha256.json"}
+        if checked != manifest: raise SystemExit("Native validation modified the published application files.")
+    if args.directory_only:
+        print(f"Linux publish directory prepared: {payload}")
+        return
     archive = BUILD / f"MC-Harbor-Linux-x64-{label}.tar.gz"
     def attributes(info):
         info.uid = info.gid = 0; info.uname = info.gname = ""
