@@ -1,0 +1,101 @@
+using System.Runtime.InteropServices;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.OpenGL;
+using Avalonia.OpenGL.Controls;
+using Avalonia.Threading;
+using MCHarbor.Linux.Platform;
+using SkiaSharp;
+
+namespace MCHarbor.Linux.Controls;
+
+public sealed class VideoViewport : OpenGlControlBase
+{
+    private IntPtr _handle, _context;
+    private LibMpv.GetProc? _getProc;
+    private LibMpv.Updated? _updated;
+    private string? _path;
+    private bool _loop, _paused;
+    private GlFrameSampler? _sampler;
+    private bool _samplingFailed;
+    private long _lastSample;
+    private int _samplePending;
+    public event Action<string>? PlaybackError;
+    /// <summary>The bitmap is borrowed for the callback on the UI thread; do not retain it.</summary>
+    public event Action<SKBitmap>? BackdropFrame;
+    public void Play(string path, bool loop = false)
+    {
+        if (!File.Exists(path)) throw new FileNotFoundException("视频文件不存在。", path);
+        _path = Path.GetFullPath(path); _loop = loop;
+        if (_handle != IntPtr.Zero) Load();
+    }
+    public void Pause(bool value)
+    {
+        _paused = value;
+        if (_handle != IntPtr.Zero) LibMpv.mpv_set_property_string(_handle, "pause", value ? "yes" : "no");
+    }
+    public void Seek(double seconds)
+    {
+        if (_handle != IntPtr.Zero) LibMpv.Command(_handle, "seek", Math.Max(0, seconds).ToString(System.Globalization.CultureInfo.InvariantCulture), "absolute");
+    }
+    private void Load()
+    {
+        LibMpv.mpv_set_property_string(_handle, "mute", "yes");
+        LibMpv.mpv_set_property_string(_handle, "loop-file", _loop ? "inf" : "no");
+        LibMpv.mpv_set_property_string(_handle, "panscan", _loop ? "1" : "0");
+        LibMpv.Command(_handle, "loadfile", _path!, "replace"); Pause(_paused);
+    }
+    protected override void OnOpenGlInit(GlInterface gl)
+    {
+        try
+        {
+            _handle = LibMpv.Create(true); _getProc = (_, name) => gl.GetProcAddress(name);
+            var api = Marshal.StringToCoTaskMemUTF8("opengl");
+            var init = Marshal.AllocHGlobal(Marshal.SizeOf<LibMpv.OpenGlInit>());
+            try
+            {
+                Marshal.StructureToPtr(new LibMpv.OpenGlInit { GetProcAddress = Marshal.GetFunctionPointerForDelegate(_getProc) }, init, false);
+                LibMpv.Check(LibMpv.mpv_render_context_create(out _context, _handle, [new(1, api), new(2, init), new(0, IntPtr.Zero)]));
+            }
+            finally { Marshal.FreeCoTaskMem(api); Marshal.FreeHGlobal(init); }
+            _updated = _ => Dispatcher.UIThread.Post(() => { if (_context != IntPtr.Zero) RequestNextFrameRendering(); });
+            LibMpv.mpv_render_context_set_update_callback(_context, _updated, IntPtr.Zero);
+            if (_path is not null) Load();
+        }
+        catch (Exception error) { Dispatcher.UIThread.Post(() => PlaybackError?.Invoke(error.Message)); Release(); }
+    }
+    protected override void OnOpenGlRender(GlInterface gl, int framebuffer)
+    {
+        if (_context == IntPtr.Zero) return;
+        var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        var target = Marshal.AllocHGlobal(Marshal.SizeOf<LibMpv.Framebuffer>()); var flip = Marshal.AllocHGlobal(4);
+        try
+        {
+            Marshal.StructureToPtr(new LibMpv.Framebuffer { Fbo = framebuffer, Width = Math.Max(1, (int)(Bounds.Width * scale)), Height = Math.Max(1, (int)(Bounds.Height * scale)) }, target, false);
+            Marshal.WriteInt32(flip, 1); LibMpv.Check(LibMpv.mpv_render_context_render(_context, [new(3, target), new(4, flip), new(0, IntPtr.Zero)]));
+            if (BackdropFrame is not null && !_paused && !_samplingFailed && Volatile.Read(ref _samplePending) == 0
+                && System.Diagnostics.Stopwatch.GetElapsedTime(_lastSample).TotalMilliseconds >= 160)
+            {
+                _lastSample = System.Diagnostics.Stopwatch.GetTimestamp();
+                try
+                {
+                    _sampler ??= new GlFrameSampler(gl);
+                    var frame = _sampler.Capture(framebuffer, Math.Max(1, (int)(Bounds.Width * scale)), Math.Max(1, (int)(Bounds.Height * scale)));
+                    Volatile.Write(ref _samplePending, 1);
+                    Dispatcher.UIThread.Post(() => { try { BackdropFrame?.Invoke(frame); } finally { frame.Dispose(); Volatile.Write(ref _samplePending, 0); } });
+                }
+                catch (Exception error) { _samplingFailed = true; _sampler?.Dispose(); _sampler = null; Dispatcher.UIThread.Post(() => PlaybackError?.Invoke(error.Message)); }
+            }
+        }
+        catch (Exception error) { Release(); Dispatcher.UIThread.Post(() => PlaybackError?.Invoke(error.Message)); }
+        finally { Marshal.FreeHGlobal(target); Marshal.FreeHGlobal(flip); }
+    }
+    protected override void OnOpenGlDeinit(GlInterface gl) => Release();
+    private void Release()
+    {
+        _sampler?.Dispose(); _sampler = null; _samplingFailed = false;
+        if (_context != IntPtr.Zero) { LibMpv.mpv_render_context_set_update_callback(_context, null, IntPtr.Zero); LibMpv.mpv_render_context_free(_context); _context = IntPtr.Zero; }
+        if (_handle != IntPtr.Zero) { LibMpv.mpv_terminate_destroy(_handle); _handle = IntPtr.Zero; }
+        _updated = null; _getProc = null;
+    }
+}

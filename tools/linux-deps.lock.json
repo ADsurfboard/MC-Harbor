@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "architecture": "x64",
+  "jre": {
+    "name": "OpenJDK21U-jre_x64_linux_hotspot_21.0.13.1_2.tar.gz",
+    "url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_x64_linux_hotspot_21.0.13.1_2.tar.gz",
+    "size": 52190567,
+    "sha256": "18f44fab9065217f3ba61d0eef8a7b5f3c3713aa7293001b0d4ac10ede3850f0",
+    "version": "jdk-21.0.13.1+2"
+  },
+  "javafx": [
+    {
+      "name": "javafx-base-21.0.8-linux.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/openjfx/javafx-base/21.0.8/javafx-base-21.0.8-linux.jar",
+      "size": 753865,
+      "sha256": "8083c0f08179b761902863e4cf811225f86900fe8c0b9fff19de0d819c78e962"
+    },
+    {
+      "name": "javafx-graphics-21.0.8-linux.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/openjfx/javafx-graphics/21.0.8/javafx-graphics-21.0.8-linux.jar",
+      "size": 4697444,
+      "sha256": "14bdb87e77456f5cd55b2f726516c30c939e0b42ffde346892c975e83b74afd1"
+    },
+    {
+      "name": "javafx-controls-21.0.8-linux.jar",
+      "url": "https://repo.maven.apache.org/maven2/org/openjfx/javafx-controls/21.0.8/javafx-controls-21.0.8-linux.jar",
+      "size": 2585211,
+      "sha256": "6194690e0b35076c638153ff7d4f701383ae6c1232470711194c4bd6c6890114"
+    }
+  ],
+  "python": {
+    "name": "cpython-3.12.16+20261110-x86_64-unknown-linux-gnu-install_only.tar.gz",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.12.16%2B20261110-x86_64-unknown-linux-gnu-install_only.tar.gz",
+    "size": 68163679,
+    "sha256": "c2f87d4b4e8db3abddb0f116c6ccfc503d0cbdbb9ee8faacddad1b679ec12e99"
+  },
+  "wheels": [
+    {
+      "package": "ctranslate2",
+      "version": "4.8.0",
+      "name": "ctranslate2-4.8.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "url": "https://files.pythonhosted.org/packages/ea/34/a0ac6e2538b7d730e4537cd01ded7817dda9bc97f5b6161bbd52d16e70a3/ctranslate2-4.8.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "size": 39526315,
+      "sha256": "247efccc2da9a63e8bf22abb4e87789f44ec1454bdcb227b07860cdc826fc89a"
+    },
+    {
+      "package": "numpy",
+      "version": "2.2.6",
+      "name": "numpy-2.2.6-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "url": "https://files.pythonhosted.org/packages/8c/3d/1e1db36cfd41f895d266b103df00ca5b3cbe965184df824dec5c08c6b803/numpy-2.2.6-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "size": 16527618,
+      "sha256": "fd83c01228a688733f1ded5201c678f0c53ecc1006ffbc404db9f7a899ac6249"
+    },
+    {
+      "package": "PyYAML",
+      "version": "6.0.2",
+      "name": "PyYAML-6.0.2-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "url": "https://files.pythonhosted.org/packages/b9/2b/614b4752f2e127db5cc206abc23a8c19678e92b23c3db30fc86ab731d3bd/PyYAML-6.0.2-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "size": 767542,
+      "sha256": "80bab7bfc629882493af4aa31a4cfa43a4c57c83813253626916b8c7ada83476"
+    },
+    {
+      "package": "sentencepiece",
+      "version": "0.2.3",
+      "name": "sentencepiece-0.2.3-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "url": "https://files.pythonhosted.org/packages/51/72/42952e5b9f254aa2952c04360b38ed614ca4f5600ee2b0cf8e1c0f6661c5/sentencepiece-0.2.3-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "size": 1716727,
+      "sha256": "cc3189b79c1ffda767f71b04238c27ac746f3b7abc263eab9a41c4cf46aee49e"
+    },
+    {
+      "package": "setuptools",
+      "version": "78.1.1",
+      "name": "setuptools-78.1.1-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/90/99/158ad0609729111163fc1f674a5a42f2605371a4cf036d0441070e2f7455/setuptools-78.1.1-py3-none-any.whl",
+      "size": 1256462,
+      "sha256": "c3a9c4211ff4c309edb8b8c4f1cbfa7ae324c4ba9f91ff254e3d305b9fd54561"
+    }
+  ],
+  "fonts": [
+    {
+      "name": "SourceHanSerifCN-Regular.otf",
+      "source": "Assets/Fonts/SourceHanSerifCN-Regular.otf",
+      "size": 11626108,
+      "sha256": "3754ea669c530e2473354f8f6d9f79680a44d7e26ec7d00eeabee4a7e0753c5d"
+    },
+    {
+      "name": "SourceHanSerifCN-Bold.otf",
+      "source": "Assets/Fonts/SourceHanSerifCN-Bold.otf",
+      "size": 12094680,
+      "sha256": "4ee555ae58b3d22f6a95c2c494f2c36b7cccfc1d2224635f6461a03756f0e3c1"
+    }
+  ],
+  "appimagetool": {
+    "name": "appimagetool-x86_64.AppImage",
+    "url": "https://api.github.com/repos/AppImage/appimagetool/releases/assets/715388534",
+    "accept": "application/octet-stream",
+    "publisherUrl": "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage",
+    "assetId": 715388534,
+    "size": 15133176,
+    "sha256": "e8c1169c4af66c3184d7ee110713d4be04befe671fa358e2c1591ee840553b03"
+  },
+  "licenses": [
+    {
+      "path": "Licenses/Source-Han-Serif-OFL.txt",
+      "sha256": "9ff5bb567e1b92c801fc1069e5fbf992ff8efccacb9db94e5959a5b3ba9bb903",
+      "url": "https://github.com/adobe-fonts/source-han-serif"
+    },
+    {
+      "path": "Licenses/Inter-OFL.txt",
+      "sha256": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a",
+      "url": "https://raw.githubusercontent.com/rsms/inter/v4.1/LICENSE.txt"
+    },
+    {
+      "path": "Licenses/Avalonia-MIT.txt",
+      "sha256": "213814d306090074d234d760239ff0f67eb9b8d20eefb4d5631bb39dbe0b769b",
+      "url": "https://raw.githubusercontent.com/AvaloniaUI/Avalonia/12.1.6/licence.md"
+    }
+  ]
+}

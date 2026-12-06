@@ -14,3 +14,11 @@ Optical interactions draw inspiration from reactdrops.dev; no third-party brand 
 
 
 WinHarbor: https://github.com/ADsurfboard/WinHarbor (MIT). Its upstream license is retained in Licenses/WinHarbor-MIT.txt.
+
+Source Han Serif CN by Adobe and contributors, SIL OFL 1.1; see Licenses/Source-Han-Serif-OFL.txt.
+
+Linux client: Avalonia 12.1.6 (MIT, Licenses/Avalonia-MIT.txt); Source Han Serif CN Regular and Bold (SIL OFL 1.1, Licenses/Source-Han-Serif-OFL.txt) are embedded as the UI family. The Avalonia Inter package remains registered (SIL OFL 1.1, Licenses/Inter-OFL.txt). Font files retain their embedded author and copyright metadata. Embedded fonts use Avalonia's font collection URIs: https://docs.avaloniaui.net/docs/styling/custom-fonts.
+Linux launcher runtime: Eclipse Temurin JRE 21; OpenJFX 21.0.8. Preserve Runtime/legal. Exact publisher assets and checksums are in tools/linux-deps.lock.json. The self-contained .NET application also retains the runtime files published by Microsoft.
+Linux local translation: Astral python-build-standalone CPython 3.12, CTranslate2, NumPy, PyYAML, SentencePiece and setuptools. Their license notices remain in the Python distribution and bundled wheel archives. The optional OPUS-MT model is downloaded only with user consent; see linux/Translation/worker.py for its fixed publisher URL and digest.
+Linux media uses libmpv and the build host's distribution libraries. tools/package-linux.py records the Debian package versions and copyright files of bundled media components. Review the final media build and corresponding-source delivery before a public release. GPU drivers, glibc and the desktop session remain system dependencies.
+AppImage assembly uses a checksum-pinned official appimagetool asset, invoked only by the build toolchain. Source and notices: https://github.com/AppImage/appimagetool.

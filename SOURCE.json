@@ -3,5 +3,16 @@
   "hmclRevision": "fbcc17472f08e877d60d6b715734e8054e9e61ee",
   "hmclCoreSHA256": "98f0123f38e86a606aa583f74d21ae74128679e921ea7ec0c43ab26303767e9e",
   "skinRenderer": "skinview3d 3.4.2 (MIT); Three.js and skinview-utils licenses included",
-  "audio": "JDSherbert sound files and soundbank intentionally excluded; see README.md."
+  "audio": "JDSherbert sound files and soundbank intentionally excluded; see README.md.",
+  "linux": {
+    "version": "1.7.1",
+    "architectures": [
+      "x64"
+    ],
+    "framework": "Avalonia 12.1.6 / .NET 10",
+    "visualBaseline": "macOS 1.7.1 Apple Silicon",
+    "buildInstructions": "docs/LINUX_PORT.md",
+    "validationStatus": "development; Linux desktop and live services require acceptance",
+    "dependencyLock": "tools/linux-deps.lock.json"
+  }
 }
