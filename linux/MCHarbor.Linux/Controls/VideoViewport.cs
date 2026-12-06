@@ -20,6 +20,8 @@ public sealed class VideoViewport : OpenGlControlBase
     private bool _samplingFailed;
     private long _lastSample;
     private int _samplePending;
+    private int _renderCount;
+    private static void Trace(string phase) { if (Program.Arguments.Contains("--smoke-test")) Console.WriteLine("MPV: " + phase); }
     public event Action<string>? PlaybackError;
     internal string? LastPlaybackError { get; private set; }
     /// <summary>The bitmap is borrowed for the callback on the UI thread; do not retain it.</summary>
@@ -33,30 +35,34 @@ public sealed class VideoViewport : OpenGlControlBase
     public void Pause(bool value)
     {
         _paused = value;
-        if (_handle != IntPtr.Zero) LibMpv.mpv_set_property_string(_handle, "pause", value ? "yes" : "no");
+        if (_handle != IntPtr.Zero) { LibMpv.CommandAsync(_handle, "set", "pause", value ? "yes" : "no"); RequestNextFrameRendering(); }
     }
     public void Seek(double seconds)
     {
-        if (_handle != IntPtr.Zero) LibMpv.Command(_handle, "seek", Math.Max(0, seconds).ToString(System.Globalization.CultureInfo.InvariantCulture), "absolute");
+        if (_handle != IntPtr.Zero) LibMpv.CommandAsync(_handle, "seek", Math.Max(0, seconds).ToString(System.Globalization.CultureInfo.InvariantCulture), "absolute");
     }
     private void Load()
     {
-        LibMpv.mpv_set_property_string(_handle, "mute", "yes");
-        LibMpv.mpv_set_property_string(_handle, "loop-file", _loop ? "inf" : "no");
-        LibMpv.mpv_set_property_string(_handle, "panscan", _loop ? "1" : "0");
-        LibMpv.Command(_handle, "loadfile", _path!, "replace"); Pause(_paused);
+        // Synchronous core commands on the GL thread can deadlock video rendering.
+        LibMpv.CommandAsync(_handle, "set", "mute", "yes");
+        LibMpv.CommandAsync(_handle, "set", "loop-file", _loop ? "inf" : "no");
+        LibMpv.CommandAsync(_handle, "set", "panscan", _loop ? "1" : "0");
+        LibMpv.CommandAsync(_handle, "loadfile", _path!, "replace"); Pause(_paused);
+        Trace("playback commands queued");
     }
     protected override void OnOpenGlInit(GlInterface gl)
     {
         try
         {
-            _handle = LibMpv.Create(true); _getProc = (_, name) => gl.GetProcAddress(name);
+            Trace("creating player"); _handle = LibMpv.Create(true); Trace("player created"); _getProc = (_, name) => gl.GetProcAddress(name);
             var api = Marshal.StringToCoTaskMemUTF8("opengl");
             var init = Marshal.AllocHGlobal(Marshal.SizeOf<LibMpv.OpenGlInit>());
             try
             {
                 Marshal.StructureToPtr(new LibMpv.OpenGlInit { GetProcAddress = Marshal.GetFunctionPointerForDelegate(_getProc) }, init, false);
+                Trace("creating GL render context");
                 LibMpv.Check(LibMpv.mpv_render_context_create(out _context, _handle, [new(1, api), new(2, init), new(0, IntPtr.Zero)]));
+                Trace("GL render context created");
             }
             finally { Marshal.FreeCoTaskMem(api); Marshal.FreeHGlobal(init); }
             _updated = _ => Dispatcher.UIThread.Post(() => { if (_context != IntPtr.Zero) RequestNextFrameRendering(); });
@@ -69,11 +75,15 @@ public sealed class VideoViewport : OpenGlControlBase
     {
         if (_context == IntPtr.Zero) return;
         var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-        var target = Marshal.AllocHGlobal(Marshal.SizeOf<LibMpv.Framebuffer>()); var flip = Marshal.AllocHGlobal(4);
+        var target = Marshal.AllocHGlobal(Marshal.SizeOf<LibMpv.Framebuffer>()); var flip = Marshal.AllocHGlobal(8);
         try
         {
             Marshal.StructureToPtr(new LibMpv.Framebuffer { Fbo = framebuffer, Width = Math.Max(1, (int)(Bounds.Width * scale)), Height = Math.Max(1, (int)(Bounds.Height * scale)) }, target, false);
-            Marshal.WriteInt32(flip, 1); LibMpv.Check(LibMpv.mpv_render_context_render(_context, [new(3, target), new(4, flip), new(0, IntPtr.Zero)]));
+            if (++_renderCount <= 2) Trace("rendering frame " + _renderCount);
+            LibMpv.DrainVideoEvents(_handle);
+            Marshal.WriteInt32(flip, 1); Marshal.WriteInt32(flip, 4, 0);
+            LibMpv.Check(LibMpv.mpv_render_context_render(_context, [new(3, target), new(4, flip), new(12, IntPtr.Add(flip, 4)), new(0, IntPtr.Zero)]));
+            if (_renderCount <= 2) Trace("rendered frame " + _renderCount);
             if (BackdropFrame is not null && !_paused && !_samplingFailed && Volatile.Read(ref _samplePending) == 0
                 && System.Diagnostics.Stopwatch.GetElapsedTime(_lastSample).TotalMilliseconds >= 160)
             {

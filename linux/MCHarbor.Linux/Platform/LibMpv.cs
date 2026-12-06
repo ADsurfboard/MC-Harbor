@@ -25,6 +25,8 @@ internal static class LibMpv
     [DllImport("mcharbor-mpv", CallingConvention = CallingConvention.Cdecl)] public static extern int mpv_set_option_string(IntPtr handle, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, [MarshalAs(UnmanagedType.LPUTF8Str)] string value);
     [DllImport("mcharbor-mpv", CallingConvention = CallingConvention.Cdecl)] public static extern int mpv_set_property_string(IntPtr handle, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, [MarshalAs(UnmanagedType.LPUTF8Str)] string value);
     [DllImport("mcharbor-mpv", CallingConvention = CallingConvention.Cdecl)] private static extern int mpv_command(IntPtr handle, IntPtr arguments);
+    [DllImport("mcharbor-mpv", CallingConvention = CallingConvention.Cdecl)] private static extern int mpv_command_async(IntPtr handle, ulong reply, IntPtr arguments);
+    [DllImport("mcharbor-mpv", CallingConvention = CallingConvention.Cdecl)] private static extern IntPtr mpv_wait_event(IntPtr handle, double timeout);
     [DllImport("mcharbor-mpv", CallingConvention = CallingConvention.Cdecl)] public static extern void mpv_terminate_destroy(IntPtr handle);
     [DllImport("mcharbor-mpv", CallingConvention = CallingConvention.Cdecl)] public static extern int mpv_get_property(IntPtr handle, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, int format, out double value);
     [DllImport("mcharbor-mpv", CallingConvention = CallingConvention.Cdecl)] public static extern int mpv_render_context_create(out IntPtr context, IntPtr handle, [In] RenderParam[] parameters);
@@ -45,16 +47,31 @@ internal static class LibMpv
         }
         catch { mpv_terminate_destroy(handle); throw; }
     }
-    public static void Command(IntPtr handle, params string[] args)
+    public static void Command(IntPtr handle, params string[] args) => InvokeCommand(handle, false, args);
+    public static void CommandAsync(IntPtr handle, params string[] args) => InvokeCommand(handle, true, args);
+    private static void InvokeCommand(IntPtr handle, bool asynchronous, string[] args)
     {
         if (handle == IntPtr.Zero) return;
         var strings = args.Select(Marshal.StringToCoTaskMemUTF8).ToArray(); var array = Marshal.AllocHGlobal((strings.Length + 1) * IntPtr.Size);
         try
         {
             for (var i = 0; i < strings.Length; i++) Marshal.WriteIntPtr(array, i * IntPtr.Size, strings[i]);
-            Marshal.WriteIntPtr(array, strings.Length * IntPtr.Size, IntPtr.Zero); Check(mpv_command(handle, array));
+            Marshal.WriteIntPtr(array, strings.Length * IntPtr.Size, IntPtr.Zero);
+            Check(asynchronous ? mpv_command_async(handle, 0, array) : mpv_command(handle, array));
         }
         finally { Marshal.FreeHGlobal(array); foreach (var text in strings) Marshal.FreeCoTaskMem(text); }
+    }
+    public static void DrainVideoEvents(IntPtr handle)
+    {
+        // Zero-timeout polling is safe on mpv's render thread and prevents async queue overflow.
+        for (var i = 0; i < 64; i++)
+        {
+            var item = mpv_wait_event(handle, 0); var kind = Marshal.ReadInt32(item);
+            if (kind == 0) return;
+            Check(Marshal.ReadInt32(item, 4));
+            if (kind == 7 && Marshal.ReadIntPtr(item, 16) is var data && data != IntPtr.Zero)
+                Check(Marshal.ReadInt32(data, 4));
+        }
     }
     public static void Check(int code) { if (code < 0) throw new IOException("媒体操作失败，代码 " + code); }
 }

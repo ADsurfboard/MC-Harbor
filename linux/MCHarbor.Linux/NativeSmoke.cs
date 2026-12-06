@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using MCHarbor.Core.Services;
 using MCHarbor.Linux.Controls;
@@ -19,7 +18,7 @@ internal static class NativeSmoke
         var checks = new Dictionary<string, bool>(); string? failure = null; IntPtr audio = IntPtr.Zero; var screenshotAvailable = false;
         var reportOption = Array.IndexOf(Program.Arguments, "--smoke-report");
         var report = reportOption >= 0 ? Program.Arguments[reportOption + 1] : Path.Combine(HarborHost.Paths.State, "native-smoke.json");
-        void Check(bool value, string title) { checks[title] = value; if (!value) throw new IOException(title); }
+        void Check(bool value, string title) { checks[title] = value; Console.WriteLine($"Native check: {title} = {value}"); if (!value) throw new IOException(title); }
         try
         {
             var started = Stopwatch.StartNew();
@@ -29,12 +28,7 @@ internal static class NativeSmoke
             started.Restart();
             while (GlassScene.VideoFrames < 3 && started.Elapsed < TimeSpan.FromSeconds(20)) await Task.Delay(100);
             Check(GlassScene.VideoFrames >= 3, "libmpv OpenGL video produces changing glass backdrop frames");
-            try
-            {
-                using var capture = new RenderTargetBitmap(new PixelSize((int)window.Bounds.Width, (int)window.Bounds.Height));
-                capture.Render(window); capture.Save(Path.ChangeExtension(report, ".png"), new PngBitmapEncoderOptions()); screenshotAvailable = true;
-            }
-            catch (NotSupportedException) { }
+            Console.WriteLine("Native check: decoding audio");
             audio = LibMpv.Create(false, "null");
             LibMpv.Command(audio, "loadfile", Path.Combine(HarborHost.ApplicationDirectory, "Assets/Voice/welcome.mp3"), "replace");
             var position = 0d; started.Restart();
@@ -53,18 +47,39 @@ internal static class NativeSmoke
         {
             if (audio != IntPtr.Zero) LibMpv.mpv_terminate_destroy(audio);
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(report))!);
-            if (!screenshotAvailable)
-            {
-                try
-                {
-                    using var capture = new RenderTargetBitmap(new PixelSize((int)window.Bounds.Width, (int)window.Bounds.Height));
-                    capture.Render(window); capture.Save(Path.ChangeExtension(report, ".png"), new PngBitmapEncoderOptions()); screenshotAvailable = true;
-                }
-                catch (Exception) { /* Diagnostics must preserve the original check failure. */ }
-            }
+            // Capture the X11 drawable without re-entering the GL control's rendering lifecycle.
+            screenshotAvailable = await CaptureAsync(window, Path.ChangeExtension(report, ".png"));
             var video = window.GetVisualDescendants().OfType<VideoViewport>().Select(view => new { width = view.Bounds.Width, height = view.Bounds.Height, visible = view.IsEffectivelyVisible, error = view.LastPlaybackError }).ToArray();
             AtomicFile.Write(report, JsonSerializer.SerializeToUtf8Bytes(new { checks, failure, videoFrames = GlassScene.VideoFrames, video, screenshotAvailable, os = RuntimeInformation.OSDescription, architecture = RuntimeInformation.ProcessArchitecture.ToString(), audioDevice = "null" }, new JsonSerializerOptions { WriteIndented = true }));
             window.Close();
+        }
+    }
+
+    private static async Task<bool> CaptureAsync(Window window, string path)
+    {
+        if (window.TryGetPlatformHandle() is not { } native) return false;
+        Process? process = null;
+        try
+        {
+            var start = new ProcessStartInfo("ffmpeg") { UseShellExecute = false, RedirectStandardError = true };
+            foreach (var argument in new[] { "-nostdin", "-y", "-hide_banner", "-loglevel", "error", "-f", "x11grab", "-draw_mouse", "0",
+                "-window_id", native.Handle.ToInt64().ToString(System.Globalization.CultureInfo.InvariantCulture),
+                "-video_size", $"{(int)(window.Bounds.Width * window.RenderScaling)}x{(int)(window.Bounds.Height * window.RenderScaling)}",
+                "-i", Environment.GetEnvironmentVariable("DISPLAY") ?? "", "-frames:v", "1", path }) start.ArgumentList.Add(argument);
+            process = Process.Start(start); if (process is null) return false;
+            var errors = process.StandardError.ReadToEndAsync();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            await process.WaitForExitAsync(timeout.Token); await errors;
+            return process.ExitCode == 0 && File.Exists(path);
+        }
+        catch (Exception error) { Console.WriteLine("Native screenshot unavailable: " + error.GetType().Name); return false; }
+        finally
+        {
+            if (process is not null)
+            {
+                if (!process.HasExited) { process.Kill(entireProcessTree: true); await process.WaitForExitAsync(); }
+                process.Dispose();
+            }
         }
     }
 }
