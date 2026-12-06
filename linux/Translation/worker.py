@@ -55,7 +55,7 @@ def install_modules(state):
         with tempfile.TemporaryDirectory(prefix="python-", dir=state) as directory:
             stage = Path(directory) / "packages"
             command = [
-                sys.executable, "-I", "-m", "pip", "--isolated", "--disable-pip-version-check",
+                sys.executable, "-IB", "-m", "pip", "--isolated", "--disable-pip-version-check",
                 "install", "--no-cache-dir", "--only-binary=:all:", "--require-hashes",
                 "--target", str(stage), "-r", str(Path(__file__).with_name("requirements.txt" if os.name == "nt" else "requirements-linux.txt"))
             ]

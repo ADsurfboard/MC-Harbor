@@ -31,6 +31,8 @@ internal static class LibMpv
     [DllImport("mcharbor-mpv", CallingConvention = CallingConvention.Cdecl)] public static extern int mpv_get_property(IntPtr handle, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, int format, out double value);
     [DllImport("mcharbor-mpv", CallingConvention = CallingConvention.Cdecl)] public static extern int mpv_render_context_create(out IntPtr context, IntPtr handle, [In] RenderParam[] parameters);
     [DllImport("mcharbor-mpv", CallingConvention = CallingConvention.Cdecl)] public static extern int mpv_render_context_render(IntPtr context, [In] RenderParam[] parameters);
+    [DllImport("mcharbor-mpv", CallingConvention = CallingConvention.Cdecl)] public static extern ulong mpv_render_context_update(IntPtr context);
+    [DllImport("mcharbor-mpv", CallingConvention = CallingConvention.Cdecl)] public static extern void mpv_render_context_report_swap(IntPtr context);
     [DllImport("mcharbor-mpv", CallingConvention = CallingConvention.Cdecl)] public static extern void mpv_render_context_set_update_callback(IntPtr context, Updated? callback, IntPtr callbackContext);
     [DllImport("mcharbor-mpv", CallingConvention = CallingConvention.Cdecl)] public static extern void mpv_render_context_free(IntPtr context);
     public static IntPtr Create(bool video, string? audioOutput = null)

@@ -13,7 +13,10 @@ public sealed class VideoViewport : OpenGlControlBase
 {
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
     private delegate void ColorMask(byte red, byte green, byte blue, byte alpha);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    private delegate void PixelStore(int name, int value);
     private ColorMask? _colorMask;
+    private PixelStore? _pixelStore;
     private IntPtr _handle, _context;
     private LibMpv.GetProc? _getProc;
     private LibMpv.Updated? _updated;
@@ -60,6 +63,7 @@ public sealed class VideoViewport : OpenGlControlBase
         try
         {
             _colorMask = Marshal.GetDelegateForFunctionPointer<ColorMask>(gl.GetProcAddress("glColorMask"));
+            _pixelStore = Marshal.GetDelegateForFunctionPointer<PixelStore>(gl.GetProcAddress("glPixelStorei"));
             ResetDrawingState(gl);
             Trace("creating player"); _handle = LibMpv.Create(true); Trace("player created"); _getProc = (_, name) => gl.GetProcAddress(name);
             var api = Marshal.StringToCoTaskMemUTF8("opengl");
@@ -91,6 +95,7 @@ public sealed class VideoViewport : OpenGlControlBase
             // The shared compositor may leave stencil/scissor or color writes masked.
             // libmpv requires standard GL drawing state on entry (render_gl.h).
             ResetDrawingState(gl);
+            LibMpv.mpv_render_context_update(_context);
             Marshal.WriteInt32(flip, 1); Marshal.WriteInt32(flip, 4, 0);
             LibMpv.Check(LibMpv.mpv_render_context_render(_context, [new(3, target), new(4, flip), new(12, IntPtr.Add(flip, 4)), new(0, IntPtr.Zero)]));
             if (_renderCount <= 2) Trace("rendered frame " + _renderCount);
@@ -121,13 +126,21 @@ public sealed class VideoViewport : OpenGlControlBase
                 }
                 catch (Exception error) { LastPlaybackError = error.Message; _samplingFailed = true; _sampler?.Dispose(); _sampler = null; Dispatcher.UIThread.Post(() => PlaybackError?.Invoke(error.Message)); }
             }
+            LibMpv.mpv_render_context_report_swap(_context);
         }
         catch (Exception error) { LastPlaybackError = error.Message; Release(); Dispatcher.UIThread.Post(() => PlaybackError?.Invoke(error.Message)); }
         finally { Marshal.FreeHGlobal(target); Marshal.FreeHGlobal(flip); }
     }
     private void ResetDrawingState(GlInterface gl)
     {
-        gl.Disable(0x0C11); gl.Disable(0x0BE2); gl.Disable(0x0B71); gl.Disable(0x0B90);
+        gl.Disable(0x0C11); gl.Disable(0x0BE2); gl.Disable(0x0B71); gl.Disable(0x0B90); gl.Disable(0x0B44);
+        gl.Disable(0x809E); gl.Disable(0x80A0);
+        if (gl.IsBlitFramebufferAvailable) gl.Disable(0x8C89);
+        gl.ActiveTexture(0x84C0);
+        gl.BindBuffer(0x88EB, 0); gl.BindBuffer(0x88EC, 0);
+        _pixelStore?.Invoke(0x0D05, 4); _pixelStore?.Invoke(0x0CF5, 4);
+        _pixelStore?.Invoke(0x0D02, 0); _pixelStore?.Invoke(0x0D03, 0); _pixelStore?.Invoke(0x0D04, 0);
+        _pixelStore?.Invoke(0x0CF2, 0); _pixelStore?.Invoke(0x0CF3, 0); _pixelStore?.Invoke(0x0CF4, 0);
         gl.DepthMask(1); _colorMask?.Invoke(1, 1, 1, 1);
     }
     protected override void OnOpenGlDeinit(GlInterface gl) => Release();

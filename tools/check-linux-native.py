@@ -31,7 +31,7 @@ def main():
         (version / "Linux Native Smoke.json").write_text(json.dumps(dict(id="Linux Native Smoke", gameVersion="1.20.1", libraries=[])))
         video = workspace / "moving-wallpaper.mp4"
         subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=24:duration=3",
-                        "-an", "-c:v", "libx264", "-threads", "2", "-pix_fmt", "yuv420p", str(video)], check=True, timeout=30)
+                        "-vf", "hue=H=2*PI*t", "-an", "-c:v", "libx264", "-threads", "2", "-pix_fmt", "yuv420p", str(video)], check=True, timeout=30)
         settings = dict(gameRoot=str(game), introEnabled="false", soundsEnabled="false", wallpaperFile=str(video), wallpaperOpacity="86")
         (data / "preferences.json").write_text(json.dumps(settings))
         report = evidence / ("linux-appimage-smoke-report.json" if args.appimage else "linux-native-smoke-report.json")
