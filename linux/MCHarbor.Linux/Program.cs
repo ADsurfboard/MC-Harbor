@@ -32,13 +32,18 @@ internal static class Program
                 }
             }
             BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+            if (args.Contains("--smoke-test")) Console.WriteLine("Native shutdown: desktop lifetime ended");
         }
         catch (Exception error)
         {
             File.AppendAllText(Path.Combine(paths.State, "startup.log"), $"{DateTimeOffset.UtcNow:O} {error.GetType().Name}\n{error.StackTrace}\n");
             throw;
         }
-        finally { Instance?.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
+        finally
+        {
+            Instance?.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            if (args.Contains("--smoke-test")) Console.WriteLine("Native shutdown: instance socket disposed");
+        }
     }
 
     internal static string? ParseInstance(string[] args)

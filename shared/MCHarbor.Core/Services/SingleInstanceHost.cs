@@ -48,18 +48,18 @@ public sealed class SingleInstanceHost : IAsyncDisposable
             using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
             try
             {
-                await socket.ConnectAsync(new UnixDomainSocketEndPoint(SocketPath), cancellation);
-                await SendAllAsync(socket, Encoding.UTF8.GetBytes(request + "\n"), cancellation);
+                await socket.ConnectAsync(new UnixDomainSocketEndPoint(SocketPath), cancellation).ConfigureAwait(false);
+                await SendAllAsync(socket, Encoding.UTF8.GetBytes(request + "\n"), cancellation).ConfigureAwait(false);
                 var answer = new byte[32]; var total = 0;
                 while (total < answer.Length)
                 {
-                    var count = await socket.ReceiveAsync(answer.AsMemory(total), cancellation); if (count == 0) break;
+                    var count = await socket.ReceiveAsync(answer.AsMemory(total), cancellation).ConfigureAwait(false); if (count == 0) break;
                     total += count; if (Array.IndexOf(answer, (byte)'\n', 0, total) >= 0) break;
                 }
                 if (Encoding.UTF8.GetString(answer, 0, total).Trim() != "accepted") throw new IOException("已运行窗口未接收启动请求。");
                 return;
             }
-            catch (SocketException) when (attempt < 20) { await Task.Delay(100, cancellation); }
+            catch (SocketException) when (attempt < 20) { await Task.Delay(100, cancellation).ConfigureAwait(false); }
         }
     }
     private async Task ServeAsync()
@@ -68,12 +68,12 @@ public sealed class SingleInstanceHost : IAsyncDisposable
         {
             try
             {
-                using var client = await _listener.AcceptAsync(_stop.Token);
+                using var client = await _listener.AcceptAsync(_stop.Token).ConfigureAwait(false);
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token); timeout.CancelAfter(TimeSpan.FromSeconds(4));
                 var data = new byte[4096]; var total = 0;
                 while (total < data.Length)
                 {
-                    var count = await client.ReceiveAsync(data.AsMemory(total), timeout.Token); if (count == 0) break;
+                    var count = await client.ReceiveAsync(data.AsMemory(total), timeout.Token).ConfigureAwait(false); if (count == 0) break;
                     total += count; if (Array.IndexOf(data, (byte)'\n', 0, total) >= 0) break;
                 }
                 if (total == data.Length) continue;
@@ -88,7 +88,7 @@ public sealed class SingleInstanceHost : IAsyncDisposable
                         if (_activate is null) _pending.Enqueue(instance); else _activate(instance);
                     }
                 }
-                await SendAllAsync(client, Encoding.UTF8.GetBytes("accepted\n"), timeout.Token);
+                await SendAllAsync(client, Encoding.UTF8.GetBytes("accepted\n"), timeout.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (_stop.IsCancellationRequested) { break; }
             catch (Exception error) when (error is IOException or SocketException or JsonException or FormatException or OperationCanceledException) { }
@@ -98,14 +98,15 @@ public sealed class SingleInstanceHost : IAsyncDisposable
     {
         while (payload.Length > 0)
         {
-            var sent = await socket.SendAsync(payload, cancellation); if (sent == 0) throw new IOException("单实例连接已关闭。");
+            var sent = await socket.SendAsync(payload, cancellation).ConfigureAwait(false); if (sent == 0) throw new IOException("单实例连接已关闭。");
             payload = payload[sent..];
         }
     }
     public async ValueTask DisposeAsync()
     {
         _stop.Cancel(); _listener.Dispose();
-        try { await _server; } catch (ObjectDisposedException) { }
+        // Desktop shutdown synchronously waits after its dispatcher stops pumping.
+        try { await _server.ConfigureAwait(false); } catch (ObjectDisposedException) { }
         File.Delete(_path); _lease.Dispose(); _stop.Dispose();
     }
 }

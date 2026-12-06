@@ -94,6 +94,24 @@ try
         await SingleInstanceHost.ForwardAsync("Fixture", CancellationToken.None);
         Check(await activated.Task.WaitAsync(TimeSpan.FromSeconds(3)) == "Fixture", "Unix socket delivers activation with receipt");
     }
+    if (OperatingSystem.IsLinux())
+    {
+        // Keep a request active so disposal must await the socket server.
+        using var release = new ManualResetEventSlim();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var closing = SingleInstanceHost.Acquire() ?? throw new IOException("Closing fixture did not acquire lease.");
+        closing.SetActivationHandler(_ => { entered.TrySetResult(); release.Wait(TimeSpan.FromSeconds(10)); });
+        var request = SingleInstanceHost.ForwardAsync("Closing fixture", CancellationToken.None);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        var stoppedUi = new StoppedUiContext(); var previousContext = SynchronizationContext.Current; Task disposal;
+        SynchronizationContext.SetSynchronizationContext(stoppedUi);
+        try { disposal = closing.DisposeAsync().AsTask(); }
+        finally { SynchronizationContext.SetSynchronizationContext(previousContext); release.Set(); }
+        var completed = await Task.WhenAny(disposal, Task.Delay(TimeSpan.FromSeconds(3))) == disposal;
+        stoppedUi.Drain(); await disposal.WaitAsync(TimeSpan.FromSeconds(3));
+        try { await request; } catch (Exception error) when (error is IOException or System.Net.Sockets.SocketException) { }
+        Check(completed, "single instance shutdown completes after the UI dispatcher stops");
+    }
     Check(MinecraftAddress.Parse("[::1]:25565") == "[::1]:25565", "Minecraft IPv6 address parsing");
     Check(ResourceCatalog.KnownQuery("机械动力") == "Create" && ResourceCatalog.KnownQuery(" some mod ") == "some mod", "catalog Chinese aliases preserve arbitrary search text");
     await Reject(() => { MinecraftAddress.Parse("https://invalid.example/"); return Task.CompletedTask; }, "Minecraft address rejects URL syntax");
@@ -116,4 +134,11 @@ sealed class FixtureBridge : IBridgeClient
         onEvent?.Invoke(new JsonObject { ["event"] = "launched", ["pid"] = 123 }); Started.TrySetResult(); await Finished.Task;
         return new JsonObject { ["exitCode"] = 0 };
     }
+}
+
+sealed class StoppedUiContext : SynchronizationContext
+{
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(SendOrPostCallback Callback, object? State)> _pending = new();
+    public override void Post(SendOrPostCallback callback, object? state) => _pending.Enqueue((callback, state));
+    public void Drain() { while (_pending.TryDequeue(out var item)) item.Callback(item.State); }
 }

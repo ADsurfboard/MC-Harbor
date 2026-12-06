@@ -1,6 +1,26 @@
 name: Linux build and regression checks
 on:
   pull_request:
+    paths:
+      - '.github/workflows/linux-build.yml'
+      - 'linux/**'
+      - 'shared/**'
+      - 'tests/core-checks/**'
+      - 'tests/linux-ui-checks/**'
+      - 'tests/linux-build-tools.py'
+      - 'tests/fixtures/**'
+      - 'tools/*linux*'
+      - 'tools/*backend-common*'
+      - 'tools/check-java-fixtures.py'
+      - 'tools/hmcl_display_buffer.py'
+      - 'tools/check-source-privacy.py'
+      - 'Assets/**'
+      - 'Licenses/**'
+      - 'vendor/**'
+      - 'upstream/**'
+      - 'NuGet.Config'
+      - 'global.json'
+      - 'SOURCE.json'
   workflow_dispatch:
   push:
     branches: [linux, 'codex/linux-*']
@@ -121,7 +141,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" release/build/public/* \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --latest=false \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --verify-tag --prerelease --latest=false \
             --title "MC Harbor Linux 1.7.1 Preview 3" \
             --notes-file docs/RELEASE_LINUX_PREVIEW.md
   debian:
