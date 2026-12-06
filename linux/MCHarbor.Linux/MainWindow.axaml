@@ -3,7 +3,7 @@
         MinWidth="1040" MinHeight="700" WindowStartupLocation="CenterScreen">
   <Grid x:Name="Root" ColumnDefinitions="210,*">
     <Grid.Background><LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%"><GradientStop Color="#183A2C" Offset="0" /><GradientStop Color="#0C110E" Offset="0.55" /><GradientStop Color="#1B3028" Offset="1" /></LinearGradientBrush></Grid.Background>
-    <ContentControl x:Name="WallpaperHost" Grid.ColumnSpan="2" IsHitTestVisible="False" />
+    <ContentControl x:Name="WallpaperHost" Grid.ColumnSpan="2" IsHitTestVisible="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
     <Border x:Name="SidebarSurface" Background="#401D2521" Padding="16" BorderBrush="#18FFFFFF" BorderThickness="0,0,0.7,0">
       <DockPanel>
         <StackPanel DockPanel.Dock="Top" Margin="12,26,0,38" Orientation="Horizontal" Spacing="11">

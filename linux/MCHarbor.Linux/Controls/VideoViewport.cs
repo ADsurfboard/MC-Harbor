@@ -21,6 +21,7 @@ public sealed class VideoViewport : OpenGlControlBase
     private long _lastSample;
     private int _samplePending;
     public event Action<string>? PlaybackError;
+    internal string? LastPlaybackError { get; private set; }
     /// <summary>The bitmap is borrowed for the callback on the UI thread; do not retain it.</summary>
     public event Action<SKBitmap>? BackdropFrame;
     public void Play(string path, bool loop = false)
@@ -62,7 +63,7 @@ public sealed class VideoViewport : OpenGlControlBase
             LibMpv.mpv_render_context_set_update_callback(_context, _updated, IntPtr.Zero);
             if (_path is not null) Load();
         }
-        catch (Exception error) { Dispatcher.UIThread.Post(() => PlaybackError?.Invoke(error.Message)); Release(); }
+        catch (Exception error) { LastPlaybackError = error.Message; Dispatcher.UIThread.Post(() => PlaybackError?.Invoke(error.Message)); Release(); }
     }
     protected override void OnOpenGlRender(GlInterface gl, int framebuffer)
     {
@@ -84,10 +85,10 @@ public sealed class VideoViewport : OpenGlControlBase
                     Volatile.Write(ref _samplePending, 1);
                     Dispatcher.UIThread.Post(() => { try { BackdropFrame?.Invoke(frame); } finally { frame.Dispose(); Volatile.Write(ref _samplePending, 0); } });
                 }
-                catch (Exception error) { _samplingFailed = true; _sampler?.Dispose(); _sampler = null; Dispatcher.UIThread.Post(() => PlaybackError?.Invoke(error.Message)); }
+                catch (Exception error) { LastPlaybackError = error.Message; _samplingFailed = true; _sampler?.Dispose(); _sampler = null; Dispatcher.UIThread.Post(() => PlaybackError?.Invoke(error.Message)); }
             }
         }
-        catch (Exception error) { Release(); Dispatcher.UIThread.Post(() => PlaybackError?.Invoke(error.Message)); }
+        catch (Exception error) { LastPlaybackError = error.Message; Release(); Dispatcher.UIThread.Post(() => PlaybackError?.Invoke(error.Message)); }
         finally { Marshal.FreeHGlobal(target); Marshal.FreeHGlobal(flip); }
     }
     protected override void OnOpenGlDeinit(GlInterface gl) => Release();

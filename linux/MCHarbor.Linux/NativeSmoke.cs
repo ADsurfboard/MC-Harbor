@@ -62,7 +62,8 @@ internal static class NativeSmoke
                 }
                 catch (Exception) { /* Diagnostics must preserve the original check failure. */ }
             }
-            AtomicFile.Write(report, JsonSerializer.SerializeToUtf8Bytes(new { checks, failure, videoFrames = GlassScene.VideoFrames, screenshotAvailable, os = RuntimeInformation.OSDescription, architecture = RuntimeInformation.ProcessArchitecture.ToString(), audioDevice = "null" }, new JsonSerializerOptions { WriteIndented = true }));
+            var video = window.GetVisualDescendants().OfType<VideoViewport>().Select(view => new { width = view.Bounds.Width, height = view.Bounds.Height, visible = view.IsEffectivelyVisible, error = view.LastPlaybackError }).ToArray();
+            AtomicFile.Write(report, JsonSerializer.SerializeToUtf8Bytes(new { checks, failure, videoFrames = GlassScene.VideoFrames, video, screenshotAvailable, os = RuntimeInformation.OSDescription, architecture = RuntimeInformation.ProcessArchitecture.ToString(), audioDevice = "null" }, new JsonSerializerOptions { WriteIndented = true }));
             window.Close();
         }
     }

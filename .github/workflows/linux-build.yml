@@ -43,7 +43,9 @@ jobs:
           path: build/linux-deps
           key: linux-deps-${{ hashFiles('tools/linux-deps.lock.json') }}
       - name: Prepare pinned native dependencies
-        run: python3 tools/setup-linux-deps.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/setup-linux-deps.py --with-appimage-tool
       - name: Compile and test Java backend
         run: |
           python3 tools/build-backend-common.py
@@ -52,6 +54,8 @@ jobs:
       - name: Render production pages and exercise Mac layout
         run: dotnet run --project tests/linux-ui-checks/LinuxUiChecks.csproj
       - name: Build Linux self-contained CI artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: bash tools/build-linux.sh --test --appimage --deb --check-native
       - name: Inspect Debian installer with native dpkg
         run: |

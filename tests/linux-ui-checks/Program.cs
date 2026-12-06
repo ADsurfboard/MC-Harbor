@@ -61,6 +61,11 @@ void Check(bool result, string name) { checks[name] = result; if (!result) throw
 Check(chinese.FamilyName.Contains("Source Han Serif", StringComparison.OrdinalIgnoreCase) && chinese.CharacterToGlyphMap['A'] != 0, "embedded Source Han Serif renders Latin and Chinese");
 Check(new Typeface(new FontFamily(App.UiFont), weight: FontWeight.Bold).GlyphTypeface.Weight == FontWeight.Bold, "embedded Source Han Serif resolves actual bold weight");
 var window = new MainWindow(); window.Show(); Dispatcher.UIThread.RunJobs();
+var wallpaperHost = window.FindControl<ContentControl>("WallpaperHost")!;
+var previousWallpaper = wallpaperHost.Content;
+var videoLayout = new MCHarbor.Linux.Controls.VideoViewport(); wallpaperHost.Content = videoLayout; window.UpdateLayout();
+Check(videoLayout.Bounds.Width >= window.Bounds.Width - 1 && videoLayout.Bounds.Height >= window.Bounds.Height - 1, "video wallpaper fills the window before native media initialization");
+wallpaperHost.Content = previousWallpaper; window.UpdateLayout();
 IEnumerable<T> Controls<T>() where T : Control => window.GetVisualDescendants().OfType<T>().Where(control => control.IsEffectivelyVisible);
 Button FindButton(string key) => Controls<Button>().First(button => Equals(button.Tag, key) || Equals(button.Content, key));
 void Click(string key) { FindButton(key).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent)); Dispatcher.UIThread.RunJobs(); }

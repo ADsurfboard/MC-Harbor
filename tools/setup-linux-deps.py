@@ -11,6 +11,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build"
@@ -40,6 +41,11 @@ def download(record):
     temporary = destination.with_name(destination.name + ".partial")
     print(f"Downloading {name}", flush=True)
     request = urllib.request.Request(record["url"], headers={"User-Agent": "MC-Harbor-Linux-build", "Accept": record.get("accept", "*/*")})
+    if urlparse(record["url"]).scheme == "https" and urlparse(record["url"]).hostname == "api.github.com":
+        token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+        if token:
+            # urllib does not copy unredirected headers to the asset host.
+            request.add_unredirected_header("Authorization", "Bearer " + token)
     try:
         for attempt in range(6):
             try:

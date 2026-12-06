@@ -47,6 +47,14 @@ class DownloadChecks(unittest.TestCase):
         sleep.assert_not_called()
         self.assertEqual(list(Path(self.workspace.name).iterdir()), [])
 
+    def test_github_authentication_is_not_forwarded_to_asset_redirects(self):
+        record = {**self.record, "url": "https://api.github.com/repos/example/example/releases/assets/1"}
+        with patch.dict(dependencies.os.environ, {"GH_TOKEN": "fixture-token"}), patch.object(dependencies.urllib.request, "urlopen", return_value=io.BytesIO(self.payload)) as request:
+            dependencies.download(record)
+        outgoing = request.call_args.args[0]
+        self.assertNotIn("Authorization", outgoing.headers)
+        self.assertEqual(outgoing.unredirected_hdrs["Authorization"], "Bearer fixture-token")
+
 
 if __name__ == "__main__":
     unittest.main()
