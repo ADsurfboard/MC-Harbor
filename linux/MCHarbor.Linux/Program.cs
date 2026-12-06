@@ -47,5 +47,13 @@ internal static class Program
         return offset >= 0 && offset + 1 < args.Length ? args[offset + 1] : null;
     }
 
-    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont().With(App.FontOptions).LogToTrace();
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect()
+        // Video needs a GL compositor on real GPUs, Debian VMs and Mesa/Xvfb.
+        // Avalonia's default GLX blacklist otherwise silently disables GL controls.
+        .With(new X11PlatformOptions
+        {
+            RenderingMode = [X11RenderingMode.Egl, X11RenderingMode.Glx, X11RenderingMode.Software],
+            GlxRendererBlacklist = []
+        })
+        .WithInterFont().With(App.FontOptions).LogToTrace();
 }

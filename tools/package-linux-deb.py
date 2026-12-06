@@ -22,7 +22,7 @@ DEPENDS = [
     "libc6 (>= 2.36)", "libgcc-s1", "libstdc++6", "ca-certificates", "tzdata", "zlib1g", "libgssapi-krb5-2",
     "libicu76 | libicu72", "libssl3t64 | libssl3", "libgtk-3-0t64 | libgtk-3-0",
     "libx11-6", "libxext6", "libxrandr2", "libxi6", "libxrender1", "libxcursor1", "libice6", "libsm6",
-    "libfontconfig1", "libfreetype6", "libgl1", "libegl1", "libgl1-mesa-dri", "libglx-mesa0", "libmpv2",
+    "libfontconfig1", "libfreetype6", "libgl1", "libegl1", "libegl-mesa0", "libgl1-mesa-dri", "libglx-mesa0", "libmpv2",
     "libgomp1", "libglib2.0-bin", "libsecret-tools", "xdg-utils", "util-linux", "xwayland"
 ]
 DESKTOP = """[Desktop Entry]
