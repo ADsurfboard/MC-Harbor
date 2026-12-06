@@ -1,6 +1,6 @@
 # Linux 开发验收记录
 
-日期：2026-12-04。Linux 实现起点：`722f093`；PR 基于上游 `0eecf249` 整理为独立 Linux 源码，不包含 Windows 工作区改动。开发主机是 Windows x64，本记录区分跨平台检查、交叉构建和 Linux 实机验收。本轮测试包为 `1.7.1~linux3`。
+本地验证日期：2026-12-04；发布流程更新：2026-12-06。Linux 实现起点：`722f093`；PR 基于上游 `0eecf249` 整理为独立 Linux 源码，不包含 Windows 工作区改动。开发主机是 Windows x64，本记录区分跨平台检查、交叉构建和 Linux 实机验收。本轮测试包为 `1.7.1~linux3`。
 
 ## 已执行
 
@@ -13,7 +13,7 @@
 | 玻璃材质 | 9 项通过：磨砂前景、弹窗打开／提交、通透度细节单调性、漫射、磨砂覆盖、边缘折射、视频帧方向与连续更新；另生成通透、磨砂和弹窗截图 |
 | Windows 原客户端 | 最终共享核心变更后 Release 构建通过，0 警告／0 错误；21 项平台检查和 3 项本机翻译传输检查通过 |
 | Linux 交叉发布 | linux-x64 自包含测试目录包含 Linux JRE、JavaFX、Python、wheels 和嵌入字体；交叉构建不代表 Linux 实机运行通过 |
-| Debian 安装器 | 已提供 `.deb` 打包与独立结构校验入口，包含 Debian 12／13 替代依赖和桌面菜单；实际安装／卸载与图形启动待 Debian CI／虚拟机验收 |
+| Debian 安装器 | 已提供 `.deb` 打包与独立结构校验入口，包含 Debian 12／13 替代依赖和桌面菜单；安装／卸载与图形启动纳入 Debian CI；真实桌面仍待虚拟机验收 |
 
 页面截图位于 `evidence/linux-ui/`，后端报告位于 `evidence/backend-common-report.json`。这些结果不能证明实际 Linux 桌面、输入法、媒体或 Minecraft 已经运行通过。
 
@@ -21,11 +21,11 @@
 
 ## Linux 自动化入口
 
-`.github/workflows/linux-build.yml` 针对 Ubuntu 24.04／26.04 执行共享检查、生产页面和玻璃渲染、固定依赖准备、后端夹具、tar.gz／AppImage 打包和产物上传。Linux 上另执行 Unix socket 检查，以及 Xvfb／Mesa 下的真实发行程序、视频 OpenGL 采样、MP3 解码和跨进程激活；Python wheels 在隔离目录离线安装并导入。此工作流尚未在远端运行，不记录为“通过”。
+`.github/workflows/linux-build.yml` 针对 Ubuntu 24.04／26.04 执行共享检查、生产页面和玻璃渲染、固定依赖准备、后端夹具、tar.gz／AppImage 打包和产物上传。Linux 上另执行 Unix socket 检查，以及 Xvfb／Mesa 下的真实发行程序、视频 OpenGL 采样、MP3 解码和跨进程激活；Python wheels 在隔离目录离线安装并导入。此工作流已在 Linux PR 中启动；实际结果以对应提交的 Actions 为准。Linux 预览版的标签发布任务必须等待两个 Ubuntu 和两个 Debian 任务全部通过。
 
-Debian 12／13 容器使用 Ubuntu 24.04 构建任务的 `.deb`，通过 APT 解析替代依赖并安装，校验桌面入口，运行已安装程序的冒烟检查，最后卸载。此路径不向测试容器安装 .NET SDK 或 JDK，尚未在远端执行。
+Debian 12／13 容器使用 Ubuntu 24.04 构建任务的 `.deb`，通过 APT 解析替代依赖并安装，校验桌面入口，运行已安装程序的冒烟检查，最后卸载。此路径不向测试容器安装 .NET SDK 或 JDK；执行结果见对应提交的 Actions。
 
-## 发布前必须完成
+## 正式版仍需完成
 
 | 环境／功能 | 当前状态 |
 | --- | --- |
@@ -44,4 +44,4 @@ Debian 12／13 容器使用 Ubuntu 24.04 构建任务的 `.deb`，通过 APT 解
 
 ## 当前视觉差异
 
-窗口与七个主页面、实例管理的布局已按 Mac SwiftUI 源码重排，逐页对应见 [LINUX_LAYOUT.md](LINUX_LAYOUT.md)。字体按用户要求改为嵌入的思源宋体 CN Regular／Bold，按钮文字与矢量图标的中心已检查。窗口内玻璃使用清晰／漫射场景、圆角距离场折射、方向高光和颗粒，不能等同于 macOS 原生材质。视频背景已接入动态采样；软件图像管线的帧更新和方向检查通过，真实 OpenGL 采样尚待 Linux CI 执行。没有在同一尺寸下取得 Mac 原版运行截图，因此尚未完成两端逐页视觉对照。
+窗口与七个主页面、实例管理的布局已按 Mac SwiftUI 源码重排，逐页对应见 [LINUX_LAYOUT.md](LINUX_LAYOUT.md)。字体按用户要求改为嵌入的思源宋体 CN Regular／Bold，按钮文字与矢量图标的中心已检查。窗口内玻璃使用清晰／漫射场景、圆角距离场折射、方向高光和颗粒，不能等同于 macOS 原生材质。视频背景已接入动态采样；软件图像管线的帧更新和方向检查通过，真实 OpenGL 采样纳入 Linux CI；执行结果见对应提交的 Actions。没有在同一尺寸下取得 Mac 原版运行截图，因此尚未完成两端逐页视觉对照。
