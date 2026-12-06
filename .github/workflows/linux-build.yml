@@ -35,7 +35,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y xvfb libx11-6 libice6 libsm6 libfontconfig1 libgl1 libegl1 libgl1-mesa-dri libglx-mesa0 libgomp1 libgtk-3-0t64 libmpv2 libsecret-tools desktop-file-utils
       - name: Core regression checks
-        run: dotnet run --project tests/core-checks/CoreChecks.csproj
+        run: |
+          dotnet run --project tests/core-checks/CoreChecks.csproj
+          python3 tests/linux-build-tools.py
+      - uses: actions/cache@v4
+        with:
+          path: build/linux-deps
+          key: linux-deps-${{ hashFiles('tools/linux-deps.lock.json') }}
       - name: Prepare pinned native dependencies
         run: python3 tools/setup-linux-deps.py
       - name: Compile and test Java backend

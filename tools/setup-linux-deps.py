@@ -8,6 +8,8 @@ from pathlib import Path, PurePosixPath
 import shutil
 import tarfile
 import tempfile
+import time
+import urllib.error
 import urllib.request
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -39,13 +41,25 @@ def download(record):
     print(f"Downloading {name}", flush=True)
     request = urllib.request.Request(record["url"], headers={"User-Agent": "MC-Harbor-Linux-build", "Accept": record.get("accept", "*/*")})
     try:
-        with urllib.request.urlopen(request, timeout=60) as source, temporary.open("wb") as target:
-            size = 0
-            while block := source.read(1024 * 1024):
-                size += len(block)
-                if size > record["size"]:
-                    raise ValueError("Dependency exceeds its pinned size")
-                target.write(block)
+        for attempt in range(6):
+            try:
+                with urllib.request.urlopen(request, timeout=60) as source, temporary.open("wb") as target:
+                    size = 0
+                    while block := source.read(1024 * 1024):
+                        size += len(block)
+                        if size > record["size"]:
+                            raise ValueError("Dependency exceeds its pinned size")
+                        target.write(block)
+                break
+            except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+                if isinstance(error, urllib.error.HTTPError) and error.code not in (408, 429, 500, 502, 503, 504):
+                    raise
+                if attempt == 5:
+                    raise
+                retry_after = error.headers.get("Retry-After", "") if isinstance(error, urllib.error.HTTPError) else ""
+                delay = min(30, max(2 ** (attempt + 1), int(retry_after) if retry_after.isdigit() else 0))
+                print(f"Download interrupted for {name}; retry {attempt + 1}/5 in {delay}s", flush=True)
+                time.sleep(delay)
         temporary.replace(destination)
         if not valid():
             destination.unlink(missing_ok=True)
