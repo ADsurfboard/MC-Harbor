@@ -22,8 +22,11 @@ internal static class NativeSmoke
         void Check(bool value, string title) { checks[title] = value; if (!value) throw new IOException(title); }
         try
         {
-            Check(window.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "Linux Native Smoke"), "published app renders the isolated instance and bundled fonts");
             var started = Stopwatch.StartNew();
+            bool InstanceRendered() => window.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "Linux Native Smoke" && text.IsEffectivelyVisible && text.Bounds.Width > 0);
+            while (!InstanceRendered() && started.Elapsed < TimeSpan.FromSeconds(20)) await Task.Delay(50);
+            Check(InstanceRendered(), "published app renders the isolated instance and bundled fonts");
+            started.Restart();
             while (GlassScene.VideoFrames < 3 && started.Elapsed < TimeSpan.FromSeconds(20)) await Task.Delay(100);
             Check(GlassScene.VideoFrames >= 3, "libmpv OpenGL video produces changing glass backdrop frames");
             try
@@ -50,6 +53,15 @@ internal static class NativeSmoke
         {
             if (audio != IntPtr.Zero) LibMpv.mpv_terminate_destroy(audio);
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(report))!);
+            if (!screenshotAvailable)
+            {
+                try
+                {
+                    using var capture = new RenderTargetBitmap(new PixelSize((int)window.Bounds.Width, (int)window.Bounds.Height));
+                    capture.Render(window); capture.Save(Path.ChangeExtension(report, ".png"), new PngBitmapEncoderOptions()); screenshotAvailable = true;
+                }
+                catch (Exception) { /* Diagnostics must preserve the original check failure. */ }
+            }
             AtomicFile.Write(report, JsonSerializer.SerializeToUtf8Bytes(new { checks, failure, videoFrames = GlassScene.VideoFrames, screenshotAvailable, os = RuntimeInformation.OSDescription, architecture = RuntimeInformation.ProcessArchitecture.ToString(), audioDevice = "null" }, new JsonSerializerOptions { WriteIndented = true }));
             window.Close();
         }

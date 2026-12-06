@@ -52,7 +52,7 @@ jobs:
       - name: Render production pages and exercise Mac layout
         run: dotnet run --project tests/linux-ui-checks/LinuxUiChecks.csproj
       - name: Build Linux self-contained CI artifact
-        run: bash tools/build-linux.sh --test --appimage --deb
+        run: bash tools/build-linux.sh --test --appimage --deb --check-native
       - name: Inspect Debian installer with native dpkg
         run: |
           dpkg-deb --info build/mc-harbor_1.7.1~linux3_amd64.deb
@@ -99,12 +99,17 @@ jobs:
         with:
           name: linux-ubuntu-24.04-evidence
           path: release
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: debian-*-evidence
+          path: release/debian
       - name: Verify and collect the Debian release and corresponding source
         working-directory: release/build
         run: |
           sha256sum --check SHA256SUMS-linux.txt
           mkdir public
           cp mc-harbor_1.7.1~linux3_amd64.deb MC-Harbor-Linux-1.7.1-source.zip public/
+          python3 -m zipfile -c public/MC-Harbor-Linux-checks.zip ../evidence ../debian
           cd public
           sha256sum *.deb *.zip > SHA256SUMS-linux.txt
       - name: Publish verified preview assets

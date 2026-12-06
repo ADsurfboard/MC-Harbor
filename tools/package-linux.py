@@ -59,6 +59,7 @@ def main():
     parser.add_argument("--appimage-tool", type=Path)
     parser.add_argument("--appimage", action="store_true", help="Use the checksum-pinned tool prepared by setup-linux-deps.py")
     parser.add_argument("--deb", action="store_true", help="Also build the graphical Debian 12/13 amd64 installer")
+    parser.add_argument("--check-native", action="store_true", help="Validate the published directory under Xvfb before compressing artifacts")
     args = parser.parse_args()
     if args.appimage:
         record = json.loads((ROOT / "tools/linux-deps.lock.json").read_text(encoding="utf-8"))["appimagetool"]
@@ -105,9 +106,17 @@ def main():
     manifest = {path.relative_to(payload).as_posix(): digest(path) for path in sorted(payload.rglob("*")) if path.is_file() and path.name != "payload-sha256.json"}
     (payload / "payload-sha256.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     if os.name != "nt":
-        (payload / "AppRun").chmod(0o755)
-        (payload / "MCHarbor.Linux").chmod(0o755)
+        for path in payload.rglob("*"):
+            if path.is_symlink(): continue
+            relative = path.relative_to(payload).as_posix()
+            if path.is_dir(): path.chmod(0o755)
+            elif path.is_file():
+                executable = relative in ("AppRun", "MCHarbor.Linux") or "/bin/" in relative or relative.endswith("jspawnhelper")
+                path.chmod(0o755 if executable else 0o644)
         subprocess.run(["desktop-file-validate", str(payload / "mcharbor.desktop")], check=True)
+    if args.check_native:
+        if os.name == "nt": raise SystemExit("Native package validation requires Linux.")
+        subprocess.run(["xvfb-run", "-a", sys.executable, str(ROOT / "tools/check-linux-native.py"), "--directory", str(payload)], check=True)
     archive = BUILD / f"MC-Harbor-Linux-x64-{label}.tar.gz"
     def attributes(info):
         info.uid = info.gid = 0; info.uname = info.gname = ""

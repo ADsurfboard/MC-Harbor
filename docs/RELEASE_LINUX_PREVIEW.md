@@ -17,8 +17,8 @@ MC Harbor Linux x64 第三个预览包，参考 macOS 1.7.1 Apple Silicon 的页
 
 ### 验证范围
 
-自动化覆盖共享业务、真实 Java 桥接、生产页面渲染、玻璃像素检查、Xvfb／Mesa 下的窗口及媒体、随包 Python，以及 Debian 安装和卸载。完整证据可在此标签的 **Actions → Linux build and regression checks** 下载。
+自动化覆盖共享业务、真实 Java 桥接、生产页面渲染、玻璃像素检查、Xvfb／Mesa 下的窗口及媒体、随包 Python，以及 Debian 安装和卸载。发布附带 `MC-Harbor-Linux-checks.zip`，保存页面截图及 Ubuntu 24.04、Debian 12／13 检查报告；完整构建产物可在此标签的 **Actions → Linux build and regression checks** 下载。
 
 实际 GPU、输入法、桌面钥匙环、Microsoft 授权、真实 Minecraft 启动及多人联机仍待人工验收。因此保留 **Pre-release** 标记，不声称全部功能已通过实机测试。发布资产以 Debian 安装包为主；其他打包形式保留为 CI 测试产物。
 
-安装与构建细节见 [Linux 说明](../docs/LINUX_PORT.md)，页面对应见 [布局说明](../docs/LINUX_LAYOUT.md)，验收边界见 [QA 记录](../docs/QA-LINUX.md)。
+安装与构建细节见 [Linux 说明](https://github.com/shiziyueyuan/MC-Harbor/blob/linux-v1.7.1-preview.3/docs/LINUX_PORT.md)，页面对应见 [布局说明](https://github.com/shiziyueyuan/MC-Harbor/blob/linux-v1.7.1-preview.3/docs/LINUX_LAYOUT.md)，验收边界见 [QA 记录](https://github.com/shiziyueyuan/MC-Harbor/blob/linux-v1.7.1-preview.3/docs/QA-LINUX.md)。

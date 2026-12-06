@@ -36,7 +36,10 @@ def main():
         executable = args.appimage.resolve() if args.appimage else app / "AppRun"
         with subprocess.Popen([str(executable), "--smoke-test", "--smoke-report", str(report)], env=environment, start_new_session=True) as process:
             try:
-                if process.wait(timeout=90): raise SystemExit("Published app smoke check failed.")
+                exit_code = process.wait(timeout=90)
+                if exit_code:
+                    if report.is_file(): print(report.read_text(), flush=True)
+                    raise SystemExit(f"Published app smoke check failed (exit {exit_code}).")
             finally:
                 try: os.killpg(process.pid, signal.SIGTERM)
                 except ProcessLookupError: pass
@@ -44,7 +47,9 @@ def main():
                     try: process.wait(timeout=5)
                     except subprocess.TimeoutExpired: os.killpg(process.pid, signal.SIGKILL); process.wait()
         result = json.loads(report.read_text())
-        if result.get("failure") or len(result.get("checks", {})) != 4 or not all(result["checks"].values()): raise SystemExit("Native app smoke check did not finish.")
+        if result.get("failure") or len(result.get("checks", {})) != 4 or not all(result["checks"].values()):
+            print(json.dumps(result, indent=2), flush=True)
+            raise SystemExit("Native app smoke check did not finish.")
         if not args.appimage:
             python = str(app / "Translation/Python/bin/python3")
             packages = data / "packages"
