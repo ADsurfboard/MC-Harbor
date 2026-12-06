@@ -21,6 +21,8 @@ public sealed class VideoViewport : OpenGlControlBase
     private long _lastSample;
     private int _samplePending;
     private int _renderCount;
+    private uint? _frameSignature;
+    internal int DistinctBackdropFrames { get; private set; }
     private static void Trace(string phase) { if (Program.Arguments.Contains("--smoke-test")) Console.WriteLine("MPV: " + phase); }
     public event Action<string>? PlaybackError;
     internal string? LastPlaybackError { get; private set; }
@@ -93,7 +95,21 @@ public sealed class VideoViewport : OpenGlControlBase
                     _sampler ??= new GlFrameSampler(gl);
                     var frame = _sampler.Capture(framebuffer, Math.Max(1, (int)(Bounds.Width * scale)), Math.Max(1, (int)(Bounds.Height * scale)));
                     Volatile.Write(ref _samplePending, 1);
-                    Dispatcher.UIThread.Post(() => { try { BackdropFrame?.Invoke(frame); } finally { frame.Dispose(); Volatile.Write(ref _samplePending, 0); } });
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        try
+                        {
+                            if (Program.Arguments.Contains("--smoke-test"))
+                            {
+                                uint signature = 2166136261;
+                                for (var y = 0; y < 8; y++) for (var x = 0; x < 8; x++)
+                                    signature = unchecked((signature ^ (uint)frame.GetPixel(x * (frame.Width - 1) / 7, y * (frame.Height - 1) / 7)) * 16777619);
+                                if (_frameSignature != signature) { _frameSignature = signature; DistinctBackdropFrames++; }
+                            }
+                            BackdropFrame?.Invoke(frame);
+                        }
+                        finally { frame.Dispose(); Volatile.Write(ref _samplePending, 0); }
+                    });
                 }
                 catch (Exception error) { LastPlaybackError = error.Message; _samplingFailed = true; _sampler?.Dispose(); _sampler = null; Dispatcher.UIThread.Post(() => PlaybackError?.Invoke(error.Message)); }
             }
@@ -105,8 +121,8 @@ public sealed class VideoViewport : OpenGlControlBase
     private void Release()
     {
         _sampler?.Dispose(); _sampler = null; _samplingFailed = false;
-        if (_context != IntPtr.Zero) { LibMpv.mpv_render_context_set_update_callback(_context, null, IntPtr.Zero); LibMpv.mpv_render_context_free(_context); _context = IntPtr.Zero; }
-        if (_handle != IntPtr.Zero) { LibMpv.mpv_terminate_destroy(_handle); _handle = IntPtr.Zero; }
+        if (_context != IntPtr.Zero) { Trace("freeing GL context"); LibMpv.mpv_render_context_set_update_callback(_context, null, IntPtr.Zero); LibMpv.mpv_render_context_free(_context); _context = IntPtr.Zero; Trace("GL context freed"); }
+        if (_handle != IntPtr.Zero) { Trace("destroying player"); LibMpv.mpv_terminate_destroy(_handle); _handle = IntPtr.Zero; Trace("player destroyed"); }
         _updated = null; _getProc = null;
     }
 }

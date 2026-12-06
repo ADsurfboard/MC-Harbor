@@ -29,7 +29,10 @@ def main():
             app = unpacked / "MC-Harbor-Linux"
         data = workspace / "data"; data.mkdir(); game = data / "game"; version = game / "versions/Linux Native Smoke"; version.mkdir(parents=True)
         (version / "Linux Native Smoke.json").write_text(json.dumps(dict(id="Linux Native Smoke", gameVersion="1.20.1", libraries=[])))
-        settings = dict(gameRoot=str(game), introEnabled="false", soundsEnabled="false", wallpaperFile=str(ROOT / "tests/fixtures/wallpaper.mp4"), wallpaperOpacity="86")
+        video = workspace / "moving-wallpaper.mp4"
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=24:duration=3",
+                        "-an", "-c:v", "libx264", "-threads", "2", "-pix_fmt", "yuv420p", str(video)], check=True, timeout=30)
+        settings = dict(gameRoot=str(game), introEnabled="false", soundsEnabled="false", wallpaperFile=str(video), wallpaperOpacity="86")
         (data / "preferences.json").write_text(json.dumps(settings))
         report = evidence / ("linux-appimage-smoke-report.json" if args.appimage else "linux-native-smoke-report.json")
         environment = {**os.environ, "SHENGGAN_DATA_DIR": str(data), "LIBGL_ALWAYS_SOFTWARE": "1", "APPIMAGE_EXTRACT_AND_RUN": "1"}

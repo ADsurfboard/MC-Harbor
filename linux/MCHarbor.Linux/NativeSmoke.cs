@@ -26,8 +26,9 @@ internal static class NativeSmoke
             while (!InstanceRendered() && started.Elapsed < TimeSpan.FromSeconds(20)) await Task.Delay(50);
             Check(InstanceRendered(), "published app renders the isolated instance and bundled fonts");
             started.Restart();
-            while (GlassScene.VideoFrames < 3 && started.Elapsed < TimeSpan.FromSeconds(20)) await Task.Delay(100);
-            Check(GlassScene.VideoFrames >= 3, "libmpv OpenGL video produces changing glass backdrop frames");
+            bool VideoChanges() => GlassScene.VideoFrames >= 3 && window.GetVisualDescendants().OfType<VideoViewport>().Any(view => view.DistinctBackdropFrames >= 3);
+            while (!VideoChanges() && started.Elapsed < TimeSpan.FromSeconds(20)) await Task.Delay(100);
+            Check(VideoChanges(), "libmpv OpenGL video produces changing glass backdrop frames");
             Console.WriteLine("Native check: decoding audio");
             audio = LibMpv.Create(false, "null");
             LibMpv.Command(audio, "loadfile", Path.Combine(HarborHost.ApplicationDirectory, "Assets/Voice/welcome.mp3"), "replace");
@@ -49,7 +50,7 @@ internal static class NativeSmoke
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(report))!);
             // Capture the X11 drawable without re-entering the GL control's rendering lifecycle.
             screenshotAvailable = await CaptureAsync(window, Path.ChangeExtension(report, ".png"));
-            var video = window.GetVisualDescendants().OfType<VideoViewport>().Select(view => new { width = view.Bounds.Width, height = view.Bounds.Height, visible = view.IsEffectivelyVisible, error = view.LastPlaybackError }).ToArray();
+            var video = window.GetVisualDescendants().OfType<VideoViewport>().Select(view => new { width = view.Bounds.Width, height = view.Bounds.Height, visible = view.IsEffectivelyVisible, distinctFrames = view.DistinctBackdropFrames, error = view.LastPlaybackError }).ToArray();
             AtomicFile.Write(report, JsonSerializer.SerializeToUtf8Bytes(new { checks, failure, videoFrames = GlassScene.VideoFrames, video, screenshotAvailable, os = RuntimeInformation.OSDescription, architecture = RuntimeInformation.ProcessArchitecture.ToString(), audioDevice = "null" }, new JsonSerializerOptions { WriteIndented = true }));
             Console.WriteLine("Native shutdown: closing window");
             window.Close();
