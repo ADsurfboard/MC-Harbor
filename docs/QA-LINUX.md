@@ -1,6 +1,21 @@
 # Linux 开发验收记录
 
-本地验证日期：2026-12-04；发布流程更新：2026-12-06。Linux 实现起点：`722f093`；PR 基于上游 `0eecf249` 整理为独立 Linux 源码，不包含 Windows 工作区改动。开发主机是 Windows x64，本记录区分跨平台检查、交叉构建和 Linux 实机验收。本轮测试包为 `1.7.1~linux3`。
+本地验证日期：2026-12-04；Linux CI 结果核对：2026-12-11。Linux 实现起点：`722f093`；PR 基于上游 `0eecf249` 整理为独立 Linux 源码，不包含 Windows 工作区改动。开发主机是 Windows x64，本记录区分跨平台检查、Linux CI 和桌面实机验收。本轮测试包为 `1.7.1~linux3`。
+
+## 已通过的 Linux CI
+
+提交 `62cefe98ee9290eed08000c71dc2fceac3dbe2ed` 的 [Linux 构建与回归任务](https://github.com/shiziyueyuan/MC-Harbor/actions/runs/47603837475) 已全部通过：Ubuntu 24.04、Ubuntu 26.04，以及 Debian 12、Debian 13。发布标签仍会对最终提交重新执行同一组检查。
+
+| 环境／检查 | 结果与范围 |
+| --- | --- |
+| 两个 Ubuntu 构建任务 | 共享核心、下载工具回归、14 项生产 Java 桥接、32 项依赖图和 48 项后端回归通过；75 项生产页面布局／交互及 9 项玻璃像素检查通过 |
+| Linux 自包含程序 | 发行目录、tar.gz 和 AppImage 均在 Xvfb／Mesa 下启动；实例与嵌入字体、持续变化的视频玻璃背景、MP3 解码、跨进程激活及正常退出检查通过 |
+| 虚拟显卡视频 | 软件显卡使用最长边 720 像素的有界 CPU 视频转换，再通过 OpenGL 呈现和采样；Ubuntu 24.04 的归档程序报告 8 个不同视频背景帧，硬件显卡的视频转换路径仍需实机验收 |
+| 随包 Python | 固定 wheels 在用户隔离目录离线安装，NumPy、CTranslate2、SentencePiece 和 PyYAML 导入通过；检查不改写随包标准库 |
+| Debian 12／13 | APT 解析依赖并安装 `.deb`、校验桌面入口、运行已安装程序并正常退出、卸载及文件移除检查通过；容器未安装 .NET SDK 或 JDK |
+| 发布一致性 | 独立 Debian 结构／文件校验、源码与载荷清单、SHA-256 和受跟踪源码未被构建改写的检查通过 |
+
+这些检查使用虚拟显示和测试媒体。它们不能替代下文的真实桌面、账号、游戏、GPU 与音频设备验收。
 
 ## 已执行
 
@@ -21,7 +36,7 @@
 
 ## Linux 自动化入口
 
-`.github/workflows/linux-build.yml` 针对 Ubuntu 24.04／26.04 执行共享检查、生产页面和玻璃渲染、固定依赖准备、后端夹具、tar.gz／AppImage 打包和产物上传。Linux 上另执行 Unix socket 检查，以及 Xvfb／Mesa 下的真实发行程序、视频 OpenGL 采样、MP3 解码和跨进程激活；Python wheels 在隔离目录离线安装并导入。此工作流已在 Linux PR 中启动；实际结果以对应提交的 Actions 为准。Linux 预览版的标签发布任务必须等待两个 Ubuntu 和两个 Debian 任务全部通过。
+`.github/workflows/linux-build.yml` 针对 Ubuntu 24.04／26.04 执行共享检查、生产页面和玻璃渲染、固定依赖准备、后端夹具、tar.gz／AppImage 打包和产物上传。Linux 上另执行 Unix socket 检查，以及 Xvfb／Mesa 下的真实发行程序、视频背景变化、OpenGL 呈现与玻璃采样、MP3 解码和跨进程激活；Python wheels 在隔离目录离线安装并导入。实际结果以对应提交的 Actions 为准。Linux 预览版的标签发布任务必须等待两个 Ubuntu 和两个 Debian 任务全部通过。
 
 Debian 12／13 容器使用 Ubuntu 24.04 构建任务的 `.deb`，通过 APT 解析替代依赖并安装，校验桌面入口，运行已安装程序的冒烟检查，最后卸载。此路径不向测试容器安装 .NET SDK 或 JDK；执行结果见对应提交的 Actions。
 
@@ -38,10 +53,10 @@ Debian 12／13 容器使用 Ubuntu 24.04 构建任务的 `.deb`，通过 APT 解
 | 游戏 Java 8／17／21、中文路径、只读／低空间／跨卷 | 待 Linux 文件系统与真实游戏验收 |
 | Terracotta 两端、Sakura Frp、跨系统好友／消息／皮肤 | 已实现 Linux 适配，待两端网络与账号验收 |
 | libmpv 音频、MP4、GPU 恢复、窗口切换和释放 | 已实现，待实际 GPU／音频设备验收 |
-| Linux CPython／CTranslate2 首次安装和 OPUS-MT 推理 | 固定载荷已准备，待 Linux CPU 执行验收 |
+| Linux CPython／CTranslate2 首次安装和 OPUS-MT 推理 | 随包 Python 离线安装与模块导入已通过 Linux CI；模型推理仍待验收 |
 | 冷启动、空闲 CPU／RSS、最小化占用、游戏帧时间 | 待参考机测量 |
 | 最终媒体依赖许可和对应源码、源码／二进制版本一致 | 打包记录已接入，公开发布前核对 |
 
 ## 当前视觉差异
 
-窗口与七个主页面、实例管理的布局已按 Mac SwiftUI 源码重排，逐页对应见 [LINUX_LAYOUT.md](LINUX_LAYOUT.md)。字体按用户要求改为嵌入的思源宋体 CN Regular／Bold，按钮文字与矢量图标的中心已检查。窗口内玻璃使用清晰／漫射场景、圆角距离场折射、方向高光和颗粒，不能等同于 macOS 原生材质。视频背景已接入动态采样；软件图像管线的帧更新和方向检查通过，真实 OpenGL 采样纳入 Linux CI；执行结果见对应提交的 Actions。没有在同一尺寸下取得 Mac 原版运行截图，因此尚未完成两端逐页视觉对照。
+窗口与七个主页面、实例管理的布局已按 Mac SwiftUI 源码重排，逐页对应见 [LINUX_LAYOUT.md](LINUX_LAYOUT.md)。字体按用户要求改为嵌入的思源宋体 CN Regular／Bold，按钮文字与矢量图标的中心已检查。窗口内玻璃使用清晰／漫射场景、圆角距离场折射、方向高光和颗粒，不能等同于 macOS 原生材质。视频背景已接入动态采样；软件图像管线的方向检查、Xvfb／Mesa 下的视频持续变化和玻璃采样已通过 Linux CI。没有在同一尺寸下取得 Mac 原版运行截图，因此尚未完成两端逐页视觉对照。
