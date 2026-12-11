@@ -2,7 +2,7 @@ MC Harbor Linux x64 第三个预览包，参考 macOS 1.7.1 Apple Silicon 的页
 
 ### 下载与安装
 
-- Debian 12／13 amd64：下载 `mc-harbor_1.7.1~linux3_amd64.deb`，右键选择“GDebi 软件包安装程序”或“软件安装”，点击安装。系统依赖通过 Debian 软件源自动处理，需要联网。
+- Debian 12／13 amd64：下载 `mc-harbor_1.7.1-linux3_amd64.deb`，右键选择“GDebi 软件包安装程序”或“软件安装”，点击安装。系统依赖通过 Debian 软件源自动处理，需要联网。
 - 从应用菜单打开 **MC Harbor**。已有 linux1／linux2 测试版时，打开此包即可升级；配置和游戏数据保存在用户目录。
 - 自带 .NET、JRE 21、JavaFX、翻译 Python 和思源宋体，无需另装 SDK 或字体。系统媒体库使用 Debian 的 `libmpv2`。
 - 同时提供对应源码 ZIP 与 SHA-256 校验文件。源码的 `SNAPSHOT.json` 及程序的 `source-manifest.json` 记录提交和逐文件摘要。

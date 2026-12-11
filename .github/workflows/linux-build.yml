@@ -136,7 +136,8 @@ jobs:
         run: |
           sha256sum --check SHA256SUMS-linux.txt
           mkdir public
-          cp mc-harbor_1.7.1~linux3_amd64.deb MC-Harbor-Linux-1.7.1-source.zip public/
+          cp mc-harbor_1.7.1~linux3_amd64.deb public/mc-harbor_1.7.1-linux3_amd64.deb
+          cp MC-Harbor-Linux-1.7.1-source.zip public/
           python3 -m zipfile -c public/MC-Harbor-Linux-checks.zip ../evidence ../debian
           cd public
           sha256sum *.deb *.zip > SHA256SUMS-linux.txt
@@ -148,6 +149,8 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --verify-tag --prerelease --latest=false \
             --title "MC Harbor Linux 1.7.1 Preview 3" \
             --notes-file docs/RELEASE_LINUX_PREVIEW.md
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" > release/published.json
+          python3 tools/check-linux-release.py release/published.json --checksums release/build/public/SHA256SUMS-linux.txt
   debian:
     name: Debian ${{ matrix.release }} installation
     if: ${{ !cancelled() }}
