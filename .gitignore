@@ -8,3 +8,16 @@ ShengganData/
 .DS_Store
 __pycache__/
 *.pyc
+
+# Linux build outputs and local development data.
+/linux/**/bin/
+/linux/**/obj/
+/shared/**/bin/
+/shared/**/obj/
+/tests/**/bin/
+/tests/**/obj/
+voice-assets/
+_tools/
+.env
+.env.*
+!.env.example

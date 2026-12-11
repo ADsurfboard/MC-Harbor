@@ -1,0 +1,55 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Styles.Resources>
+    <Color x:Key="HarborGreen">#29825B</Color>
+    <SolidColorBrush x:Key="HarborForeground">#EDF3F2</SolidColorBrush>
+    <SolidColorBrush x:Key="HarborSecondary">#AABAB0</SolidColorBrush>
+    <SolidColorBrush x:Key="HarborSurface">#B01D2521</SolidColorBrush>
+    <SolidColorBrush x:Key="HarborHeading">#EDF3F2</SolidColorBrush>
+    <SolidColorBrush x:Key="HarborButtonFill">#29825B</SolidColorBrush>
+    <SolidColorBrush x:Key="HarborButtonInk">White</SolidColorBrush>
+    <SolidColorBrush x:Key="HarborSelection">#3029825B</SolidColorBrush>
+    <SolidColorBrush x:Key="HarborSelectionBorder">#4593CFAF</SolidColorBrush>
+    <SolidColorBrush x:Key="HarborBorder">#30EDF3F2</SolidColorBrush>
+    <SolidColorBrush x:Key="HarborIcons">#EDF3F2</SolidColorBrush>
+    <SolidColorBrush x:Key="HarborButtonSurface">#20FFFFFF</SolidColorBrush>
+    <SolidColorBrush x:Key="HarborButtonHover">#35FFFFFF</SolidColorBrush>
+  </Styles.Resources>
+  <Style Selector="Window">
+    <Setter Property="FontFamily" Value="avares://MCHarbor.Linux/Assets/Fonts#Source Han Serif CN" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Foreground" Value="{DynamicResource HarborForeground}" />
+    <Setter Property="Background" Value="#0C110E" />
+  </Style>
+  <Style Selector="Button">
+    <Setter Property="CornerRadius" Value="18" />
+    <Setter Property="Padding" Value="16,9" />
+    <Setter Property="MinHeight" Value="36" />
+    <Setter Property="Background" Value="{DynamicResource HarborButtonSurface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource HarborBorder}" />
+    <Setter Property="BorderThickness" Value="0.7" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button:pointerover"><Setter Property="Background" Value="{DynamicResource HarborButtonHover}" /></Style>
+  <Style Selector="Button:pressed"><Setter Property="Opacity" Value="0.72" /></Style>
+  <Style Selector="Button /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="TextAlignment" Value="Center" /></Style>
+  <Style Selector="Button.prominent"><Setter Property="Background" Value="{DynamicResource HarborButtonFill}" /><Setter Property="Foreground" Value="{DynamicResource HarborButtonInk}" /></Style>
+  <Style Selector="Button.nav"><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Left" /><Setter Property="Height" Value="47" /><Setter Property="CornerRadius" Value="16" /><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="FontSize" Value="14" /></Style>
+  <Style Selector="Button.nav.selected"><Setter Property="Background" Value="{DynamicResource HarborSelection}" /><Setter Property="BorderThickness" Value="0.7" /><Setter Property="BorderBrush" Value="{DynamicResource HarborSelectionBorder}" /></Style>
+  <Style Selector="Button.segment"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="CornerRadius" Value="17" /><Setter Property="Padding" Value="14,6" /><Setter Property="MinHeight" Value="34" /><Setter Property="FontSize" Value="12" /></Style>
+  <Style Selector="Button.segment.selected"><Setter Property="Background" Value="{DynamicResource HarborSelection}" /><Setter Property="BorderBrush" Value="{DynamicResource HarborSelectionBorder}" /><Setter Property="BorderThickness" Value="0.7" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+  <Style Selector="Button.category"><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Center" /><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /><Setter Property="CornerRadius" Value="12" /><Setter Property="FontSize" Value="12" /><Setter Property="Padding" Value="12" /></Style>
+  <Style Selector="Button.category.selected"><Setter Property="Background" Value="{DynamicResource HarborSelection}" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+  <Style Selector="Button.appearance"><Setter Property="CornerRadius" Value="14" /><Setter Property="HorizontalAlignment" Value="Stretch" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="Background" Value="Transparent" /></Style>
+  <Style Selector="Button.appearance.selected"><Setter Property="BorderBrush" Value="{DynamicResource HarborSelectionBorder}" /><Setter Property="BorderThickness" Value="2" /><Setter Property="Background" Value="{DynamicResource HarborSelection}" /></Style>
+  <Style Selector="Border.glass"><Setter Property="Background" Value="{DynamicResource HarborSurface}" /><Setter Property="BorderBrush" Value="{DynamicResource HarborBorder}" /><Setter Property="BorderThickness" Value="0.7" /><Setter Property="CornerRadius" Value="22" /><Setter Property="Padding" Value="22" /><Setter Property="BoxShadow" Value="0 10 24 0 #25000000" /></Style>
+  <Style Selector="TextBlock.heading"><Setter Property="Foreground" Value="{DynamicResource HarborHeading}" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+  <Style Selector="TextBlock.title"><Setter Property="FontSize" Value="34" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+  <Style Selector="TextBlock.secondary"><Setter Property="Foreground" Value="{DynamicResource HarborSecondary}" /><Setter Property="FontSize" Value="12" /></Style>
+  <Style Selector="TextBox"><Setter Property="CornerRadius" Value="12" /><Setter Property="Background" Value="#18000000" /><Setter Property="BorderBrush" Value="#28FFFFFF" /><Setter Property="MinHeight" Value="36" /></Style>
+  <Style Selector="ComboBox"><Setter Property="CornerRadius" Value="12" /><Setter Property="MinHeight" Value="36" /></Style>
+  <Style Selector="ListBox"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderThickness" Value="0" /></Style>
+  <Style Selector="ListBoxItem"><Setter Property="CornerRadius" Value="14" /><Setter Property="Padding" Value="12" /><Setter Property="Margin" Value="0,3" /></Style>
+  <Style Selector="ListBox.versions ListBoxItem"><Setter Property="Padding" Value="0" /><Setter Property="Margin" Value="0" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="CornerRadius" Value="0" /></Style>
+  <Style Selector="ListBox.resource-list ListBoxItem"><Setter Property="Padding" Value="0" /><Setter Property="HorizontalContentAlignment" Value="Stretch" /></Style>
+</Styles>

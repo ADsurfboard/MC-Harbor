@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifiers>linux-x64</RuntimeIdentifiers>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>MCHarbor.Linux</AssemblyName>
+    <Version>1.7.1</Version>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=/_/linux</PathMap>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="MCHarbor.Linux.Checks" />
+    <ProjectReference Include="../../shared/MCHarbor.Core/MCHarbor.Core.csproj" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6" />
+    <AvaloniaResource Include="../../Assets/Fonts/SourceHanSerifCN-*.otf" Link="Assets/Fonts/%(Filename)%(Extension)" />
+    <Content Include="../../Assets/Brand/*.png" Link="Assets/Brand/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../Assets/Loaders/*.png" Link="Assets/Loaders/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../Assets/Skins/**/*.png" Link="Assets/Skins/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../Assets/Voice/*.mp3" Link="Assets/Voice/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../Assets/Services.json" Link="Assets/Services.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../build/Interface.soundbank" Link="Assets/Audio/Interface.soundbank" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../build/Interface.soundbank')" />
+    <Content Include="../../vendor/HMCLCore.jar" Link="Backend/HMCLCore.jar" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../build/Backend.jar" Link="Backend/Backend.jar" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../build/Backend.jar')" />
+    <Content Include="../../build/linux-x64/javafx/*.jar" Link="Backend/javafx/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../build/linux-x64/javafx')" />
+    <Content Include="../../build/linux-x64/Runtime/**/*" Link="Runtime/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../build/linux-x64/Runtime')" />
+    <Content Include="../../build/linux-x64/Translation/**/*" Link="Translation/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../build/linux-x64/Translation')" />
+    <Content Include="../Translation/worker.py" Link="Translation/worker.py" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

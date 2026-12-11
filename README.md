@@ -4,6 +4,8 @@
 
 [下载最新版](https://github.com/ADsurfboard/MC-Harbor/releases/tag/v1.7.2) · [产品介绍 PDF](https://github.com/ADsurfboard/MC-Harbor/releases/download/v1.7.2/MC-Harbor-Introduction-1.7.2.pdf) · [作者 GitHub](https://github.com/ADsurfboard) · [作者 B站](https://space.bilibili.com/1628767816) · [问题与功能建议](https://github.com/ADsurfboard/MC-Harbor/issues/new/choose)
 
+Linux x64 预览版：参见 [安装与构建说明](docs/LINUX_PORT.md)、[页面布局](docs/LINUX_LAYOUT.md) 和 [验收范围](docs/QA-LINUX.md)。Linux 为独立贡献，尚未完成真实游戏与在线服务验收。
+
 以下正文与随包 PDF 同版。
 
 为 macOS 重新设计的 Minecraft 启动器。

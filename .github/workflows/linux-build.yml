@@ -1,0 +1,192 @@
+name: Linux build and regression checks
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/linux-build.yml'
+      - 'linux/**'
+      - 'shared/**'
+      - 'tests/core-checks/**'
+      - 'tests/linux-ui-checks/**'
+      - 'tests/linux-build-tools.py'
+      - 'tests/fixtures/**'
+      - 'tools/*linux*'
+      - 'tools/*backend-common*'
+      - 'tools/check-java-fixtures.py'
+      - 'tools/hmcl_display_buffer.py'
+      - 'tools/check-source-privacy.py'
+      - 'Assets/**'
+      - 'Licenses/**'
+      - 'vendor/**'
+      - 'upstream/**'
+      - 'NuGet.Config'
+      - 'global.json'
+      - 'SOURCE.json'
+  workflow_dispatch:
+  push:
+    branches: [linux, 'codex/linux-*']
+    tags: ['linux-v*']
+permissions:
+  contents: read
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.404
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Linux desktop and media dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb ffmpeg libx11-6 libice6 libsm6 libfontconfig1 libgl1 libegl1 libegl-mesa0 libgl1-mesa-dri libglx-mesa0 libgomp1 libgtk-3-0t64 libmpv2 libsecret-tools desktop-file-utils
+      - name: Core regression checks
+        run: |
+          dotnet run --project tests/core-checks/CoreChecks.csproj
+          python3 tests/linux-build-tools.py
+      - uses: actions/cache@v4
+        with:
+          path: build/linux-deps
+          key: linux-deps-${{ hashFiles('tools/linux-deps.lock.json') }}
+      - name: Prepare pinned native dependencies
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/setup-linux-deps.py --with-appimage-tool
+      - name: Compile and test Java backend
+        run: |
+          python3 tools/build-backend-common.py
+          python3 tools/check-backend-common.py --java build/linux-x64/Runtime/bin/java --javafx build/linux-x64/javafx
+          python3 tools/check-java-fixtures.py --jdk "$JAVA_HOME"
+      - name: Validate the published native window and media
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/build-linux.sh --test --appimage --check-native --directory-only
+      - name: Render production pages and exercise Mac layout
+        run: dotnet run --project tests/linux-ui-checks/LinuxUiChecks.csproj
+      - name: Build Linux self-contained CI artifacts
+        run: python3 tools/package-linux.py --test --appimage --deb
+      - name: Inspect Debian installer with native dpkg
+        run: |
+          dpkg-deb --info build/mc-harbor_1.7.1~linux3_amd64.deb
+          dpkg-deb --contents build/mc-harbor_1.7.1~linux3_amd64.deb > evidence/linux-deb-contents.txt
+          python3 tools/check-linux-deb.py build/mc-harbor_1.7.1~linux3_amd64.deb
+      - name: Exercise packaged backend
+        run: |
+          python3 tools/check-backend-common.py --java build/MC-Harbor-Linux-x64/Runtime/bin/java --javafx build/MC-Harbor-Linux-x64/Backend/javafx --backend build/MC-Harbor-Linux-x64/Backend/Backend.jar
+          dotnet run --project tests/core-checks/CoreChecks.csproj -- --backend-application build/MC-Harbor-Linux-x64 --java build/MC-Harbor-Linux-x64/Runtime/bin/java
+      - name: Exercise native X11 media and bundled Python
+        run: |
+          xvfb-run -a python3 tools/check-linux-native.py --archive build/MC-Harbor-Linux-x64-ci.tar.gz
+          xvfb-run -a python3 tools/check-linux-native.py --appimage build/MC-Harbor-Linux-x64.AppImage
+      - name: Verify the committed source stayed unchanged
+        run: git diff --exit-code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-${{ matrix.os }}-evidence
+          path: |
+            evidence/linux-ui/
+            evidence/backend-common-report.json
+            evidence/linux-*-report.json
+            evidence/glass-checks-report.json
+            evidence/linux-native-smoke-report.png
+            evidence/linux-appimage-smoke-report.png
+            build/MC-Harbor-Linux-x64-ci.tar.gz
+            build/MC-Harbor-Linux-x64.AppImage
+            build/MC-Harbor-Linux-1.7.1-source*.zip
+            build/mc-harbor_*_amd64.deb
+            evidence/linux-deb-contents.txt
+            build/SHA256SUMS-linux.txt
+          if-no-files-found: warn
+          compression-level: 0
+  release:
+    name: Publish Linux Debian preview
+    if: startsWith(github.ref, 'refs/tags/linux-v')
+    needs: [linux, debian]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-ubuntu-24.04-evidence
+          path: release
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: debian-*-evidence
+          path: release/debian
+      - name: Verify and collect the Debian release and corresponding source
+        working-directory: release/build
+        run: |
+          sha256sum --check SHA256SUMS-linux.txt
+          mkdir public
+          cp mc-harbor_1.7.1~linux3_amd64.deb public/mc-harbor_1.7.1-linux3_amd64.deb
+          cp MC-Harbor-Linux-1.7.1-source.zip public/
+          python3 -m zipfile -c public/MC-Harbor-Linux-checks.zip ../evidence ../debian
+          cd public
+          sha256sum *.deb *.zip > SHA256SUMS-linux.txt
+      - name: Publish verified preview assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/build/public/* \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --verify-tag --prerelease --latest=false \
+            --title "MC Harbor Linux 1.7.1 Preview 3" \
+            --notes-file docs/RELEASE_LINUX_PREVIEW.md
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" > release/published.json
+          python3 tools/check-linux-release.py release/published.json --checksums release/build/public/SHA256SUMS-linux.txt
+  debian:
+    name: Debian ${{ matrix.release }} installation
+    if: ${{ !cancelled() }}
+    needs: linux
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ['12', '13']
+    container: debian:${{ matrix.release }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-ubuntu-24.04-evidence
+          path: release
+      - name: Install Debian package and resolve dependencies
+        run: |
+          apt-get update
+          apt-get install -y python3 xvfb xauth ffmpeg mesa-utils desktop-file-utils
+          apt-get install -y ./release/build/mc-harbor_1.7.1~linux3_amd64.deb
+          dpkg-query -W mc-harbor
+          desktop-file-validate /usr/share/applications/mc-harbor.desktop
+      - name: Exercise the installed app without a developer SDK
+        run: xvfb-run -a python3 tools/check-linux-native.py --directory /opt/mc-harbor
+      - name: Verify normal package removal
+        run: |
+          apt-get remove -y mc-harbor
+          test ! -e /opt/mc-harbor/AppRun
+          test ! -e /usr/share/applications/mc-harbor.desktop
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: debian-${{ matrix.release }}-evidence
+          path: |
+            evidence/linux-native-smoke-report.json
+            evidence/linux-native-smoke-report.png
+          if-no-files-found: warn

@@ -1,0 +1,28 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="MCHarbor.Linux.MainWindow" Title="MC Harbor" Width="1200" Height="800"
+        MinWidth="1040" MinHeight="700" WindowStartupLocation="CenterScreen">
+  <Grid x:Name="Root" ColumnDefinitions="210,*">
+    <Grid.Background><LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%"><GradientStop Color="#183A2C" Offset="0" /><GradientStop Color="#0C110E" Offset="0.55" /><GradientStop Color="#1B3028" Offset="1" /></LinearGradientBrush></Grid.Background>
+    <ContentControl x:Name="WallpaperHost" Grid.ColumnSpan="2" IsHitTestVisible="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+    <Border x:Name="SidebarSurface" Background="#401D2521" Padding="16" BorderBrush="#18FFFFFF" BorderThickness="0,0,0.7,0">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Margin="12,26,0,38" Orientation="Horizontal" Spacing="11">
+          <Image x:Name="BrandMark" Width="27" Height="32" />
+          <TextBlock Text="Harbor" FontSize="21" FontWeight="SemiBold" VerticalAlignment="Center" />
+        </StackPanel>
+        <Button x:Name="AccountBadge" DockPanel.Dock="Bottom" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="13" CornerRadius="18" Margin="0,16,0,0" Content="选择游戏账号" />
+        <StackPanel x:Name="Navigation" Spacing="12" />
+      </DockPanel>
+    </Border>
+    <Grid Grid.Column="1" RowDefinitions="54,*">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="28,0">
+        <TextBlock x:Name="SectionTitle" Text="游戏" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <TextBlock x:Name="StatusText" Grid.Column="1" MaxWidth="420" Margin="16,0,8,0" FontSize="11" Classes="secondary" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <Button x:Name="CancelTask" Grid.Column="2" Content="取消" IsVisible="False" FontSize="11" Padding="10,4" MinHeight="26" VerticalAlignment="Center" />
+        <Button x:Name="RefreshButton" Grid.Column="3" Content="↻" ToolTip.Tip="刷新" Background="Transparent" BorderThickness="0" VerticalAlignment="Center" />
+      </Grid>
+      <ContentControl x:Name="PageHost" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+    </Grid>
+    <Grid x:Name="Overlay" Grid.ColumnSpan="2" Background="#800C110E" IsVisible="False" />
+  </Grid>
+</Window>
